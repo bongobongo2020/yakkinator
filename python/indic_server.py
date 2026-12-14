@@ -18,6 +18,7 @@ import uuid
 import asyncio
 import argparse
 import threading
+import warnings
 from contextlib import asynccontextmanager
 
 import numpy as np
@@ -31,6 +32,20 @@ SAMPLE_RATE = 24000
 # texts are split at sentence boundaries and the pieces joined with a short pause.
 MAX_CHUNK_CHARS = 280
 PAUSE_SECONDS = 0.25
+
+# The model sometimes never emits <|end_of_speech|>: it babbles or falls silent until max_new_tokens,
+# i.e. 30 s of audio and a minute or more of GPU time for a 5-second line. Each chunk gets a budget
+# sized to its text instead (generous: ~8 chars/s, where speech runs ~14), and a chunk that still hits
+# it is tried once more with another seed.
+MODEL_MAX_NEW_TOKENS = 2520
+TOKENS_PER_SECOND = MODEL_MAX_NEW_TOKENS / 30.7
+BUDGET_BASE_SECONDS = 1.5
+BUDGET_SECONDS_PER_CHAR = 0.13
+
+
+def _token_budget(chunk: str, cap: int) -> int:
+    seconds = BUDGET_BASE_SECONDS + BUDGET_SECONDS_PER_CHAR * len(chunk)
+    return max(256, min(cap, int(seconds * TOKENS_PER_SECOND)))
 
 tts_engine = None
 load_error = None
@@ -73,7 +88,7 @@ class TtsRequest(BaseModel):
     temperature: float = 0.6
     top_p: float = 0.9
     top_k: int = 50
-    max_new_tokens: int = 2520
+    max_new_tokens: int = MODEL_MAX_NEW_TOKENS
     seed: int | None = None
 
 
@@ -132,6 +147,15 @@ async def health():
     }
 
 
+def _speak(chunk: str, seed, budget: int, kwargs: dict) -> tuple[np.ndarray, bool]:
+    """One take of a chunk; finished is False when it ran to the budget without <|end_of_speech|>."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        audio = _to_numpy(tts_engine(chunk, seed=seed, max_new_tokens=budget, **kwargs))
+    finished = not any("max_new_tokens" in str(w.message) for w in caught)
+    return audio, finished
+
+
 @app.post("/api/tts")
 def generate(req: TtsRequest):
     """Plain `def`: FastAPI runs it in a worker thread so /api/health stays responsive."""
@@ -151,7 +175,6 @@ def generate(req: TtsRequest):
         temperature=req.temperature,
         top_p=req.top_p,
         top_k=req.top_k,
-        max_new_tokens=req.max_new_tokens,
     )
     if req.style and req.style.strip():
         kwargs["style"] = req.style.strip()
@@ -162,7 +185,13 @@ def generate(req: TtsRequest):
                 print(f"[INDIC] Chunk {i + 1}/{len(chunks)} ({len(chunk)} chars)")
                 # A fixed seed is offset per chunk so repeated phrases don't sound stamped out
                 seed = None if req.seed is None else req.seed + i
-                audio = _to_numpy(tts_engine(chunk, seed=seed, **kwargs))
+                budget = _token_budget(chunk, req.max_new_tokens)
+                audio, finished = _speak(chunk, seed, budget, kwargs)
+                if not finished:
+                    print(f"[INDIC] Chunk {i + 1} ran to its {budget}-token budget without ending; trying another seed")
+                    retry, retry_finished = _speak(chunk, None if seed is None else seed + 7919, budget, kwargs)
+                    if retry_finished:
+                        audio = retry
                 if parts:
                     parts.append(pause)
                 parts.append(audio)
