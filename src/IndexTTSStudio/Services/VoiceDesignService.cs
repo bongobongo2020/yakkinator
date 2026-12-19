@@ -11,13 +11,13 @@ namespace IndexTTSStudio.Services;
 
 /// <summary>One designed candidate voice: the clip on disk and the seed that produced it.</summary>
 public record VoiceDesignCandidate(string FilePath, long Seed, string Description, string Transcript, string Language,
-    VoiceDesignerInfo Designer)
+    VoiceDesignerInfo Designer, string? UsedInstruct = null)
 {
     public string Label => $"{Designer.Name} · seed {Seed}";
 }
 
 /// <summary>
-/// Runs python/voicedesign_server.py for one designer model at a time (Qwen3-TTS, MOSS or VoxCPM2),
+/// Runs python/voicedesign_server.py for one designer model at a time (Qwen3-TTS, MOSS or OmniVoice),
 /// each from its own venv. It creates an original voice from a text description; the clip the user
 /// picks goes into the voice library, where Echo-TTS and IndexTTS-2 clone it. It only loads while
 /// the user is designing: the caller unloads the speech engines first, and generating speech stops
@@ -91,6 +91,9 @@ public class VoiceDesignService : IDisposable
 
         var usedSeed = response.Headers.TryGetValues("X-Seed", out var seeds) && long.TryParse(seeds.First(), out var s)
             ? s : seed ?? 0;
+        // OmniVoice only understands a fixed set of attributes: the server reports which ones it used
+        var usedInstruct = response.Headers.TryGetValues("X-Instruct", out var instructs)
+            ? Uri.UnescapeDataString(instructs.First()) : null;
         var audio = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
 
         Directory.CreateDirectory(PathHelper.VoiceDesignCandidatesDir);
@@ -98,7 +101,7 @@ public class VoiceDesignService : IDisposable
         await File.WriteAllBytesAsync(path, audio, ct).ConfigureAwait(false);
         PruneCandidates();
         return new VoiceDesignCandidate(path, usedSeed, description, transcript,
-            designer.UsesLanguage ? language : "Auto", designer);
+            designer.UsesLanguage ? language : "Auto", designer, usedInstruct);
     }
 
     private static void PruneCandidates()

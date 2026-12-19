@@ -305,7 +305,7 @@ public class SetupService
     private (bool Env, bool Model) DesignerState(VoiceDesigner id) => id switch
     {
         VoiceDesigner.Moss => (_state.MossDesignEnvInstalled, _state.MossDesignModelDownloaded),
-        VoiceDesigner.VoxCpm => (_state.VoxCpmDesignEnvInstalled, _state.VoxCpmDesignModelDownloaded),
+        VoiceDesigner.OmniVoice => (_state.OmniVoiceDesignEnvInstalled, _state.OmniVoiceDesignModelDownloaded),
         _ => (_state.VoiceDesignEnvInstalled, _state.VoiceDesignModelDownloaded),
     };
 
@@ -317,9 +317,9 @@ public class SetupService
                 if (env is { } me) _state.MossDesignEnvInstalled = me;
                 if (model is { } mm) _state.MossDesignModelDownloaded = mm;
                 break;
-            case VoiceDesigner.VoxCpm:
-                if (env is { } ve) _state.VoxCpmDesignEnvInstalled = ve;
-                if (model is { } vm) _state.VoxCpmDesignModelDownloaded = vm;
+            case VoiceDesigner.OmniVoice:
+                if (env is { } ve) _state.OmniVoiceDesignEnvInstalled = ve;
+                if (model is { } vm) _state.OmniVoiceDesignModelDownloaded = vm;
                 break;
             default:
                 if (env is { } qe) _state.VoiceDesignEnvInstalled = qe;
@@ -343,12 +343,13 @@ public class SetupService
             null,
             [("OpenMOSS-Team/MOSS-VoiceGenerator", "model"), ("OpenMOSS-Team/MOSS-Audio-Tokenizer", "audio-tokenizer")],
             "~11 GB"),
-        VoiceDesigner.VoxCpm => new(
-            "torch torchaudio",
-            "\"voxcpm==2.0.3\" soundfile fastapi uvicorn \"huggingface_hub[hf_xet]\"",
+        // OmniVoice's README pins PyTorch 2.8; the model folder includes its audio tokenizer
+        VoiceDesigner.OmniVoice => new(
+            "\"torch==2.8.0+cu128\" \"torchaudio==2.8.0+cu128\"",
+            "\"omnivoice==0.2.1\" soundfile fastapi uvicorn \"huggingface_hub[hf_xet]\"",
             null,
-            [("openbmb/VoxCPM2", "model")],
-            "~5 GB"),
+            [("k2-fsa/OmniVoice", "model")],
+            "~3.1 GB"),
         // qwen-tts is installed without its dependencies so its Gradio demo (unused here) isn't pulled in;
         // these are the rest of its requirements, with its transformers/accelerate pins.
         _ => new(
@@ -372,7 +373,7 @@ public class SetupService
 
     /// <summary>
     /// Creates a voice designer's own Python environment (their dependencies clash) and downloads its
-    /// model(s) from Hugging Face. All three designers are Apache-2.0 and not gated.
+    /// model(s) from Hugging Face. None of the models are gated (OmniVoice's model is CC BY-NC; the others are Apache-2.0).
     /// </summary>
     public async Task InstallDesignerAsync(VoiceDesigner id, bool force = false, CancellationToken ct = default)
     {

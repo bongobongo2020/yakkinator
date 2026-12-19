@@ -9,7 +9,9 @@ One script, three designers, each run from its own venv because their dependenci
                    following; 10 languages; reads Irish/Scottish requests as American.
   --engine moss    OpenMOSS-Team/MOSS-VoiceGenerator + MOSS-Audio-Tokenizer (Apache-2.0):
                    the only one that does Irish accents; close on Scottish. Transformers 5.
-  --engine voxcpm  openbmb/VoxCPM2 (Apache-2.0): best Scottish accents, 48 kHz output.
+  --engine omnivoice  k2-fsa/OmniVoice (code Apache-2.0, model CC BY-NC): small and fast; takes a
+                   fixed attribute list (gender, age, pitch, whisper, English accent), not free text,
+                   so a free-form description is reduced to those attributes (see omnivoice_instruct).
 (Accent results come from Yakkinator's own test with the CommonAccent accent classifier.)
 """
 import sys
@@ -25,6 +27,8 @@ import threading
 import warnings
 from contextlib import asynccontextmanager
 
+from urllib.parse import quote
+
 import numpy as np
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response
@@ -35,9 +39,9 @@ import uvicorn
 # when the SoX program is missing, so keep that out of the log.
 warnings.filterwarnings("ignore", message=".*SoX could not be found.*")
 
-ENGINE_NAMES = {"qwen": "Qwen3-TTS VoiceDesign", "moss": "MOSS-VoiceGenerator", "voxcpm": "VoxCPM2"}
+ENGINE_NAMES = {"qwen": "Qwen3-TTS VoiceDesign", "moss": "MOSS-VoiceGenerator", "omnivoice": "OmniVoice"}
 
-engine = None       # "qwen" | "moss" | "voxcpm"
+engine = None       # "qwen" | "moss" | "omnivoice"
 designer = None     # engine-specific object with .design(text, instruct, language, opts) -> (audio, sr)
 load_error = None
 _infer_lock = threading.Lock()
@@ -112,18 +116,91 @@ class MossDesigner:
         return audio, self.processor.model_config.sampling_rate
 
 
-class VoxCpmDesigner:
+# OmniVoice's voice design understands only these attributes, one per category
+# (docs/voice-design.md in k2-fsa/OmniVoice). Free-form descriptions are reduced to them by keyword.
+_OMNI_GENDER = [("female", r"\b(female|woman|women|girl|lady|she|her)\b"),
+                ("male", r"\b(male|man|men|boy|guy|gentleman|he|his)\b")]
+_OMNI_AGE_WORDS = [("child", r"\b(child|kid|little (girl|boy)|toddler)\b"),
+                   ("teenager", r"\b(teen|teens|teenage|teenager|adolescent)\b"),
+                   ("middle-aged", r"\b(middle[- ]aged|forties|fifties)\b"),
+                   ("elderly", r"\b(elderly|old|older|senior|grandma|grandmother|grandpa|grandfather|sixties|seventies|eighties)\b"),
+                   ("young adult", r"\b(young|twenties|thirties|adult)\b")]
+_OMNI_PITCH = [("very low pitch", r"\b(very (low|deep)|bass)\b"),
+               ("very high pitch", r"\b(very high|squeaky)\b"),
+               ("low pitch", r"\b(low|deep|contralto|baritone|alto)\b"),
+               ("high pitch", r"\b(high[- ]pitch(ed)?|soprano|shrill|falsetto)\b"),
+               ("moderate pitch", r"\b(moderate|medium|mid)[- ]pitch(ed)?\b")]
+# Accents the model knows; nearby ones map to the closest it has
+_OMNI_ACCENT = [("american accent", r"\b(american|us|southern|texan|new york|californian)\b"),
+                ("british accent", r"\b(british|english accent|uk|london|cockney|scottish|scots|irish|welsh|rp)\b"),
+                ("australian accent", r"\b(australian|aussie|new zealand|kiwi)\b"),
+                ("canadian accent", r"\bcanadian\b"),
+                ("indian accent", r"\b(indian|hindi|desi)\b"),
+                ("chinese accent", r"\b(chinese|mandarin|cantonese)\b"),
+                ("korean accent", r"\bkorean\b"),
+                ("japanese accent", r"\bjapanese\b"),
+                ("portuguese accent", r"\b(portuguese|brazilian)\b"),
+                ("russian accent", r"\b(russian|eastern[- ]european|slavic|polish|hungarian|ukrainian|czech|serbian|bulgarian|romanian)\b")]
+_OMNI_ALL = {v for table in (_OMNI_GENDER, _OMNI_AGE_WORDS, _OMNI_PITCH, _OMNI_ACCENT) for v, _ in table} | {"whisper"}
+
+
+def _age_from_number(n):
+    return ("child" if n < 13 else "teenager" if n < 20 else "young adult" if n < 40
+            else "middle-aged" if n < 60 else "elderly")
+
+
+def omnivoice_instruct(description):
+    """Reduce a description to OmniVoice's attribute list ("female, young adult, low pitch, russian accent").
+    A description that is already such a list (or is in Chinese) is passed through unchanged."""
+    import re
+    parts = [p.strip().lower() for p in description.split(",") if p.strip()]
+    if (parts and all(p in _OMNI_ALL for p in parts)) or re.search(r"[\u4e00-\u9fff]", description):
+        return description
+
+    text = description.lower()
+    first = lambda table: next((value for value, pattern in table if re.search(pattern, text)), None)
+    found = []
+    if gender := first(_OMNI_GENDER):
+        found.append(gender)
+    # An explicit age ("Female, 28", "28 years old", "in her 40s") beats words like "young"
+    m = (re.search(r"\b(?:male|female|man|woman|boy|girl|aged?)\b[\s,:]*(\d{1,2})\b", text)
+         or re.search(r"\b(\d{1,2})[\s-]*(?:years?|yrs?|yo\b|y/o)", text))
+    decade = re.search(r"\b(?:in (?:his|her|their) )?(\d)0'?s\b", text)
+    age = (_age_from_number(int(m.group(1))) if m
+           else _age_from_number(int(decade.group(1)) * 10 + 5) if decade
+           else first(_OMNI_AGE_WORDS))
+    if age:
+        found.append(age)
+    if pitch := first(_OMNI_PITCH):
+        found.append(pitch)
+    if re.search(r"\bwhisper", text):
+        found.append("whisper")
+    if accent := first(_OMNI_ACCENT):
+        found.append(accent)
+    if not found:
+        raise ValueError("OmniVoice only understands gender, age, pitch, whisper and an English accent "
+                         "(e.g. \"female, young adult, low pitch, british accent\"), and none of those "
+                         "were found in the description.")
+    return ", ".join(found)
+
+
+class OmniVoiceDesigner:
     def __init__(self, model_dir):
-        from voxcpm import VoxCPM
+        # Transformers 5 swaps in "hub kernels" when the kernels package is installed; they download
+        # at load time, which fails offline (HF_HUB_OFFLINE=1), and the plain PyTorch layers are fine
+        os.environ.setdefault("USE_HUB_KERNELS", "NO")
+        import torch
+        from omnivoice import OmniVoice
         device = _device()
-        # optimize=False: torch.compile needs Triton, which isn't reliably available on Windows
-        self.model = VoxCPM.from_pretrained(model_dir, load_denoiser=False, local_files_only=True,
-                                            optimize=False, device=device)
+        self.model = OmniVoice.from_pretrained(model_dir, device_map=device,
+                                               dtype=torch.float16 if device.startswith("cuda") else torch.float32)
+
+    def instruct_for(self, instruct):
+        return omnivoice_instruct(instruct)
 
     def design(self, text, instruct, language, opts):
-        # VoxCPM2 takes the description in parentheses in front of the script
-        wav = self.model.generate(text=f"({instruct}){text}", cfg_value=2.0, inference_timesteps=10)
-        return wav, self.model.tts_model.sample_rate
+        audio = self.model.generate(text=text, instruct=instruct)
+        return audio[0], 24000
 
 
 def _load(name: str, model_dir: str, codec_dir: str | None):
@@ -136,8 +213,8 @@ def _load(name: str, model_dir: str, codec_dir: str | None):
             if not codec_dir:
                 raise ValueError("MOSS needs --codec-dir (the MOSS-Audio-Tokenizer folder)")
             designer = MossDesigner(model_dir, codec_dir)
-        elif name == "voxcpm":
-            designer = VoxCpmDesigner(model_dir)
+        elif name == "omnivoice":
+            designer = OmniVoiceDesigner(model_dir)
         else:
             raise ValueError(f"Unknown designer engine: {name}")
         engine = name
@@ -203,6 +280,9 @@ def design(req: DesignRequest):
     # The seed is what makes a candidate reproducible; report it so the app can store it
     seed = req.seed if req.seed is not None else random.randint(0, 2**31 - 1)
     try:
+        # Designers with a fixed vocabulary turn the description into what they understand
+        if hasattr(designer, "instruct_for"):
+            instruct = designer.instruct_for(instruct)
         with _infer_lock:
             random.seed(seed)
             np.random.seed(seed % (2**32))
@@ -223,7 +303,8 @@ def design(req: DesignRequest):
     if peak > 1.0:
         audio = audio / peak
     return Response(content=_wav_bytes(audio, int(sr)), media_type="audio/wav",
-                    headers={"X-Seed": str(seed), "X-Sample-Rate": str(int(sr)), "X-Engine": engine or ""})
+                    headers={"X-Seed": str(seed), "X-Sample-Rate": str(int(sr)), "X-Engine": engine or "",
+                             "X-Instruct": quote(instruct)})
 
 
 @app.post("/api/shutdown")

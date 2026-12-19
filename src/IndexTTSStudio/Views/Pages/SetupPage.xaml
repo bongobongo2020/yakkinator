@@ -250,19 +250,19 @@
                     </StackPanel>
                 </ui:CardExpander>
 
-                <!-- Voice Designer · VoxCPM2 (Scottish accents) -->
-                <ui:CardExpander x:Name="VoxCpmDesignCard" Margin="0,0,0,4"
+                <!-- Voice Designer · OmniVoice (fast, attribute-based) -->
+                <ui:CardExpander x:Name="OmniVoiceDesignCard" Margin="0,0,0,4"
                                  Background="{StaticResource RetroCard}"
                                  BorderBrush="{StaticResource RetroBorder}" BorderThickness="1.5">
                     <ui:CardExpander.Header>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Voice Designer · VoxCPM2 (Scottish accents)" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock Text="Voice Designer · OmniVoice (fast)" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
                             <ui:Badge Appearance="Success" VerticalAlignment="Center"
-                                      Visibility="{Binding IsVoxCpmDesignInstalled, Converter={StaticResource BoolToVisConverter}}">
+                                      Visibility="{Binding IsOmniVoiceDesignInstalled, Converter={StaticResource BoolToVisConverter}}">
                                 <TextBlock Text="Installed" FontSize="11" />
                             </ui:Badge>
                             <ui:Badge Appearance="Caution" VerticalAlignment="Center"
-                                      Visibility="{Binding IsVoxCpmDesignInstalled, Converter={StaticResource InverseBoolToVisConverter}}">
+                                      Visibility="{Binding IsOmniVoiceDesignInstalled, Converter={StaticResource InverseBoolToVisConverter}}">
                                 <TextBlock Text="Not installed · optional" FontSize="11" />
                             </ui:Badge>
                         </StackPanel>
@@ -270,23 +270,23 @@
                     <StackPanel>
                         <TextBlock TextWrapping="Wrap" FontSize="11" Margin="0,0,0,5">
                             <Run>A third voice designer: </Run>
-                            <Hyperlink NavigateUri="https://huggingface.co/openbmb/VoxCPM2">VoxCPM2</Hyperlink>
-                            <Run>. The best at Scottish accents in Yakkinator's accent test (it can't do Irish), with 48 kHz audio and 30 languages. Downloads PyTorch (~2.5 GB) and the model (~5 GB). Needs an NVIDIA GPU with ~8 GB free VRAM. Licensed under Apache-2.0.</Run>
+                            <Hyperlink NavigateUri="https://github.com/k2-fsa/OmniVoice">OmniVoice</Hyperlink>
+                            <Run>. A small (0.6B), fast designer. It doesn't read free-form descriptions: it understands gender, age (child to elderly), pitch (very low to very high), whisper, and an English accent (American, British, Australian, Canadian, Indian, Chinese, Korean, Japanese, Portuguese or Russian), and Yakkinator picks those words out of your description. English and Chinese. Downloads PyTorch (~2.5 GB) and the model (~3.1 GB). Needs an NVIDIA GPU with ~4 GB free VRAM. The code is Apache-2.0, but the model is CC BY-NC (non-commercial).</Run>
                         </TextBlock>
                         <StackPanel Orientation="Horizontal">
-                            <ui:Button Content="Install VoxCPM2"
+                            <ui:Button Content="Install OmniVoice"
                                        Appearance="Primary"
                                        Icon="{ui:SymbolIcon ArrowDownload24}"
-                                       Command="{Binding InstallVoxCpmDesignCommand}"
+                                       Command="{Binding InstallOmniVoiceDesignCommand}"
                                        Style="{StaticResource BounceButton}"
                                        IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                       Visibility="{Binding IsVoxCpmDesignInstalled, Converter={StaticResource InverseBoolToVisConverter}}" />
-                            <ui:Button Content="Reinstall VoxCPM2"
+                                       Visibility="{Binding IsOmniVoiceDesignInstalled, Converter={StaticResource InverseBoolToVisConverter}}" />
+                            <ui:Button Content="Reinstall OmniVoice"
                                        Icon="{ui:SymbolIcon ArrowDownload24}"
-                                       Command="{Binding InstallVoxCpmDesignCommand}"
+                                       Command="{Binding InstallOmniVoiceDesignCommand}"
                                        Style="{StaticResource BounceButton}"
                                        IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                       Visibility="{Binding IsVoxCpmDesignInstalled, Converter={StaticResource BoolToVisConverter}}" />
+                                       Visibility="{Binding IsOmniVoiceDesignInstalled, Converter={StaticResource BoolToVisConverter}}" />
                         </StackPanel>
                     </StackPanel>
                 </ui:CardExpander>

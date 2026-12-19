@@ -8,7 +8,7 @@ public enum VoiceDesigner
 {
     Qwen,
     Moss,
-    VoxCpm,
+    OmniVoice,
 }
 
 /// <summary>Everything the app needs to know to install, start and describe one designer.</summary>
@@ -50,15 +50,16 @@ public static class VoiceDesigners
         () => File.Exists(Path.Combine(PathHelper.MossDesignModelDir, "model.safetensors")) &&
               File.Exists(Path.Combine(PathHelper.MossDesignCodecDir, "model.safetensors.index.json")));
 
-    public static VoiceDesignerInfo VoxCpm { get; } = new(
-        VoiceDesigner.VoxCpm, "VoxCPM2",
-        "Best for Scottish accents. 48 kHz audio, 30 languages.",
-        "voxcpm", "VoxCPM2",
-        PathHelper.VoxCpmDesignDir, PathHelper.VoxCpmDesignPython, PathHelper.VoxCpmDesignModelDir, null, 2, false,
-        () => File.Exists(Path.Combine(PathHelper.VoxCpmDesignModelDir, "model.safetensors")) &&
-              File.Exists(Path.Combine(PathHelper.VoxCpmDesignModelDir, "audiovae.pth")));
+    public static VoiceDesignerInfo OmniVoice { get; } = new(
+        VoiceDesigner.OmniVoice, "OmniVoice",
+        "Fast and small. Understands gender, age, pitch, whisper and English accents " +
+        "(American, British, Australian, Canadian, Indian, Chinese, Korean, Japanese, Portuguese, Russian). Non-commercial.",
+        "omnivoice", "OmniVoice",
+        PathHelper.OmniVoiceDesignDir, PathHelper.OmniVoiceDesignPython, PathHelper.OmniVoiceDesignModelDir, null, 2, false,
+        () => File.Exists(Path.Combine(PathHelper.OmniVoiceDesignModelDir, "model.safetensors")) &&
+              File.Exists(Path.Combine(PathHelper.OmniVoiceDesignModelDir, "audio_tokenizer", "model.safetensors")));
 
-    public static IReadOnlyList<VoiceDesignerInfo> All { get; } = [Qwen, Moss, VoxCpm];
+    public static IReadOnlyList<VoiceDesignerInfo> All { get; } = [Qwen, Moss, OmniVoice];
 
     public static VoiceDesignerInfo Get(VoiceDesigner id) => All.First(d => d.Id == id);
 }

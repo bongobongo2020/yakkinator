@@ -120,15 +120,15 @@ Only one engine is loaded at a time, so switching frees the others' GPU memory. 
 
 ## Designing Original Voices 🎨
 
-Don't have a voice sample? Describe one. The **Voice Library** page has a **Design a voice** panel with three designers to pick from. Install any of them from the **Setup** page (all Apache-2.0):
+Don't have a voice sample? Describe one. The **Voice Library** page has a **Design a voice** panel with three designers to pick from. Install any of them from the **Setup** page (Qwen3-TTS and MOSS are Apache-2.0; OmniVoice's model is CC BY-NC, non-commercial):
 
 | Designer | Best for | Download |
 |---|---|---|
 | [Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) | All-round prompt following, 10 languages | ~4.5 GB |
 | [MOSS-VoiceGenerator](https://huggingface.co/OpenMOSS-Team/MOSS-VoiceGenerator) | **Irish** accents, also Scottish and British | ~11 GB |
-| [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) | **Scottish** accents, 48 kHz audio | ~5 GB |
+| [OmniVoice](https://github.com/k2-fsa/OmniVoice) | Fast (about a second per clip) and small. Takes attributes, not free text: gender, age, pitch, whisper, and an English accent such as British, American, Indian or Russian | ~3.1 GB |
 
-Each also installs PyTorch (~2.5 GB) in its own environment and needs an NVIDIA GPU with 6–8 GB free VRAM. The accent picks come from a test with the [CommonAccent](https://huggingface.co/Jzuluaga/accent-id-commonaccent_ecapa) accent classifier: Qwen3-TTS turned Irish and Scottish requests into American accents, MOSS was the only designer that produced Irish ones, and VoxCPM2 was the strongest on Scottish.
+Each also installs PyTorch (~2.5 GB) in its own environment and needs an NVIDIA GPU with free VRAM (6–8 GB for Qwen3-TTS and MOSS, less for OmniVoice). The accent picks come from a test with the [CommonAccent](https://huggingface.co/Jzuluaga/accent-id-commonaccent_ecapa) accent classifier: Qwen3-TTS turned Irish and Scottish requests into American accents, and MOSS was the only designer that produced Irish ones and was close on Scottish. OmniVoice picks its attributes out of your description ("Female, 28, Polish roots, low contralto" becomes *female, young adult, low pitch, russian accent*) and the panel shows what it used. Accents it doesn't have map to the closest one it does (Scottish and Irish to British, Eastern European to Russian).
 
 1. Pick a designer and describe the voice (age, gender, accent, timbre, pace, mood), e.g. *"A middle-aged man with a strong Scottish accent from Glasgow, gruff but warm"*. The example list includes Irish and Scottish prompts that switch to the right designer.
 2. Edit the sample script it will read (~10 to 15 s of neutral speech makes the best reference).
@@ -165,7 +165,7 @@ The **Setup** page installs each engine and voice designer into its own environm
 | Slow generation | Enable GPU — install CUDA and the matching torch version |
 | Model not found | Ensure `checkpoints/config.yaml` exists next to the .exe |
 | Voice designer runs out of GPU memory | Close other GPU apps; designing already unloads the speech engine. MOSS decodes on the CPU (slower) when less than ~9 GB is free |
-| Designed accent sounds American | Switch designer: MOSS for Irish, VoxCPM2 for Scottish. Seeds vary, so design a few candidates |
+| Designed accent sounds American | Switch designer: MOSS for Irish and Scottish. Seeds vary, so design a few candidates |
 | Can't see the Install button on Setup | Engines still needing setup are listed first; scroll the page or collapse installed engines |
 
 ---

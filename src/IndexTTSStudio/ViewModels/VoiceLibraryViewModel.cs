@@ -54,12 +54,12 @@ public partial class VoiceLibraryViewModel : ObservableObject
     public ObservableCollection<VoiceDesignCandidate> Candidates { get; } = [];
     public IReadOnlyList<string> DesignLanguages => VoiceDesignService.Languages;
 
-    /// <summary>Installed designer models for the picker (Qwen, MOSS, VoxCPM2).</summary>
+    /// <summary>Installed designer models for the picker (Qwen, MOSS, OmniVoice).</summary>
     [ObservableProperty] private List<VoiceDesignerInfo> _designers = [];
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowLanguage), nameof(DesignerTagline))]
     private VoiceDesignerInfo? _selectedDesigner;
-    /// <summary>Only Qwen3-TTS takes a language; MOSS and VoxCPM2 infer it from the text.</summary>
+    /// <summary>Only Qwen3-TTS takes a language; MOSS and OmniVoice infer it from the text.</summary>
     public bool ShowLanguage => SelectedDesigner?.UsesLanguage ?? false;
     public string DesignerTagline => SelectedDesigner?.Tagline ?? "";
     /// <summary>Points to the accent designers on the Setup page while they aren't installed.</summary>
@@ -75,8 +75,10 @@ public partial class VoiceLibraryViewModel : ObservableObject
         "A confident female news anchor in her forties, crisp diction, neutral accent, steady pace.",
         "A nervous teenage boy, voice slightly cracking, talking quickly and a little breathlessly.",
         "A young woman with a thick Irish accent from Cork, cheerful and lively, with a musical lilt. (MOSS)",
-        "A middle-aged man with a strong Scottish accent from Glasgow, gruff but warm, steady pace. (VoxCPM2)",
-        "An older woman with a broad Scottish accent from Edinburgh, calm and kind, speaking slowly. (VoxCPM2)",
+        "A middle-aged man with a strong Scottish accent from Glasgow, gruff but warm, steady pace. (MOSS)",
+        "An older woman with a broad Scottish accent from Edinburgh, calm and kind, speaking slowly. (MOSS)",
+        "female, young adult, low pitch, russian accent (OmniVoice)",
+        "male, elderly, very low pitch, british accent (OmniVoice)",
     ];
 
     public VoiceLibraryViewModel(VoiceLibraryService voiceLibrary, AudioPlayerService audioPlayer,
@@ -115,8 +117,8 @@ public partial class VoiceLibraryViewModel : ObservableObject
         SelectedDesigner = Designers.FirstOrDefault(d => d.Id == wanted) ?? Designers.FirstOrDefault();
 
         var missing = new List<string>();
-        if (!_setupService.IsDesignerSetupComplete(VoiceDesigner.Moss)) missing.Add("MOSS for Irish accents");
-        if (!_setupService.IsDesignerSetupComplete(VoiceDesigner.VoxCpm)) missing.Add("VoxCPM2 for Scottish accents");
+        if (!_setupService.IsDesignerSetupComplete(VoiceDesigner.Moss)) missing.Add("MOSS for Irish and Scottish accents");
+        if (!_setupService.IsDesignerSetupComplete(VoiceDesigner.OmniVoice)) missing.Add("OmniVoice (fast, attribute-based)");
         MissingDesignersHint = missing.Count == 0 ? "" : $"Install {string.Join(" and ", missing)} from the Setup page.";
     }
 
@@ -191,11 +193,11 @@ public partial class VoiceLibraryViewModel : ObservableObject
     partial void OnSelectedExampleChanged(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return;
-        // "(MOSS)"/"(VoxCPM2)" marks which designer does that accent best: switch to it when installed
-        var match = System.Text.RegularExpressions.Regex.Match(value, @"\s*\((MOSS|VoxCPM2)\)$");
+        // "(MOSS)"/"(OmniVoice)" marks which designer does that accent best: switch to it when installed
+        var match = System.Text.RegularExpressions.Regex.Match(value, @"\s*\((MOSS|OmniVoice)\)$");
         if (match.Success)
         {
-            var id = match.Groups[1].Value == "MOSS" ? VoiceDesigner.Moss : VoiceDesigner.VoxCpm;
+            var id = match.Groups[1].Value == "MOSS" ? VoiceDesigner.Moss : VoiceDesigner.OmniVoice;
             if (Designers.FirstOrDefault(d => d.Id == id) is { } designer) SelectedDesigner = designer;
             value = value[..match.Index];
         }
@@ -246,12 +248,14 @@ public partial class VoiceLibraryViewModel : ObservableObject
                 if (_mainVm.UnloadEnginesAsync is { } unload) await unload();
             }
 
+            string? usedInstruct = null;
             for (var i = 0; i < count; i++)
             {
                 ct.ThrowIfCancellationRequested();
                 DesignStatus = $"Designing voice {i + 1} of {count}...";
                 var candidate = await _designer.DesignAsync(designerModel, description, script, language,
                     onStatus: s => App.Current.Dispatcher.BeginInvoke(() => DesignStatus = s), ct: ct);
+                usedInstruct = candidate.UsedInstruct;
                 Candidates.Insert(0, candidate);
                 while (Candidates.Count > 12) Candidates.RemoveAt(Candidates.Count - 1);
                 if (i == 0)
@@ -264,6 +268,8 @@ public partial class VoiceLibraryViewModel : ObservableObject
             DesignStatus = count == 1
                 ? "Done. Listen, then save it to the library."
                 : $"Done. Listen to the {count} candidates and save the one you like.";
+            if (!string.IsNullOrEmpty(usedInstruct) && usedInstruct != description)
+                DesignStatus += $" {designerModel.Name} used: \"{usedInstruct}\".";
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

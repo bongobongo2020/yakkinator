@@ -47,10 +47,10 @@ public static class PathHelper
     public static string MossDesignModelDir => Path.Combine(MossDesignDir, "model");
     public static string MossDesignCodecDir => Path.Combine(MossDesignDir, "audio-tokenizer");
 
-    // VoxCPM2 designer: own venv (voxcpm package)
-    public static string VoxCpmDesignDir => Path.Combine(AppDataDir, "voice-design-voxcpm");
-    public static string VoxCpmDesignPython => Path.Combine(VoxCpmDesignDir, ".venv", "Scripts", "python.exe");
-    public static string VoxCpmDesignModelDir => Path.Combine(VoxCpmDesignDir, "model");
+    // OmniVoice designer: own venv (omnivoice package)
+    public static string OmniVoiceDesignDir => Path.Combine(AppDataDir, "voice-design-omnivoice");
+    public static string OmniVoiceDesignPython => Path.Combine(OmniVoiceDesignDir, ".venv", "Scripts", "python.exe");
+    public static string OmniVoiceDesignModelDir => Path.Combine(OmniVoiceDesignDir, "model");
 
     /// <summary>Path to the api_server.py bundled with the .NET app.</summary>
     public static string ApiServerScript => FindBundledScript("api_server.py");

@@ -18,7 +18,7 @@
                 <!-- Not installed -->
                 <TextBlock TextWrapping="Wrap" FontSize="11"
                            Visibility="{Binding IsDesignerInstalled, Converter={StaticResource InverseBoolToVisConverter}}">
-                    <Run>Create an original voice by describing it, then save it here for Echo-TTS and IndexTTS-2 to clone. Install a voice designer from the Setup page first: Qwen3-TTS (all-round), MOSS (Irish accents) or VoxCPM2 (Scottish accents).</Run>
+                    <Run>Create an original voice by describing it, then save it here for Echo-TTS and IndexTTS-2 to clone. Install a voice designer from the Setup page first: Qwen3-TTS (all-round), MOSS (Irish and Scottish accents) or OmniVoice (fast, simple attributes).</Run>
                 </TextBlock>
 
                 <StackPanel Visibility="{Binding IsDesignerInstalled, Converter={StaticResource BoolToVisConverter}}">

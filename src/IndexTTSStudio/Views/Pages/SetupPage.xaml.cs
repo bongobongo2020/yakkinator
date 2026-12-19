@@ -30,7 +30,7 @@ public partial class SetupPage : System.Windows.Controls.Page
     {
         if (e.PropertyName is nameof(SetupViewModel.IsComplete) or nameof(SetupViewModel.IsEchoInstalled)
             or nameof(SetupViewModel.IsIndicInstalled) or nameof(SetupViewModel.IsVoiceDesignInstalled)
-            or nameof(SetupViewModel.IsMossDesignInstalled) or nameof(SetupViewModel.IsVoxCpmDesignInstalled))
+            or nameof(SetupViewModel.IsMossDesignInstalled) or nameof(SetupViewModel.IsOmniVoiceDesignInstalled))
             Dispatcher.BeginInvoke(ArrangeEngines);
     }
 
@@ -47,7 +47,7 @@ public partial class SetupPage : System.Windows.Controls.Page
             (IndicCard, _viewModel.IsIndicInstalled),
             (VoiceDesignCard, _viewModel.IsVoiceDesignInstalled),
             (MossDesignCard, _viewModel.IsMossDesignInstalled),
-            (VoxCpmDesignCard, _viewModel.IsVoxCpmDesignInstalled),
+            (OmniVoiceDesignCard, _viewModel.IsOmniVoiceDesignInstalled),
         ];
 
         // Stable: keeps the usual order within each group

@@ -24,7 +24,7 @@ public partial class SetupViewModel : ObservableObject
     [ObservableProperty] private bool _isIndicInstalled;
     [ObservableProperty] private bool _isVoiceDesignInstalled;
     [ObservableProperty] private bool _isMossDesignInstalled;
-    [ObservableProperty] private bool _isVoxCpmDesignInstalled;
+    [ObservableProperty] private bool _isOmniVoiceDesignInstalled;
     /// <summary>Hugging Face read token, used once for the gated download and never saved.</summary>
     [ObservableProperty] private string _hfToken = "";
 
@@ -57,7 +57,7 @@ public partial class SetupViewModel : ObservableObject
         IsIndicInstalled = _setupService.IsIndicSetupComplete;
         IsVoiceDesignInstalled = _setupService.IsVoiceDesignSetupComplete;
         IsMossDesignInstalled = _setupService.IsDesignerSetupComplete(VoiceDesigner.Moss);
-        IsVoxCpmDesignInstalled = _setupService.IsDesignerSetupComplete(VoiceDesigner.VoxCpm);
+        IsOmniVoiceDesignInstalled = _setupService.IsDesignerSetupComplete(VoiceDesigner.OmniVoice);
     }
 
     [RelayCommand]
@@ -69,8 +69,8 @@ public partial class SetupViewModel : ObservableObject
         () => IsMossDesignInstalled = true);
 
     [RelayCommand]
-    private Task InstallVoxCpmDesignAsync() => InstallDesignerAsync(VoiceDesigner.VoxCpm, IsVoxCpmDesignInstalled,
-        () => IsVoxCpmDesignInstalled = true);
+    private Task InstallOmniVoiceDesignAsync() => InstallDesignerAsync(VoiceDesigner.OmniVoice, IsOmniVoiceDesignInstalled,
+        () => IsOmniVoiceDesignInstalled = true);
 
     private async Task InstallDesignerAsync(VoiceDesigner id, bool reinstall, Action markInstalled)
     {

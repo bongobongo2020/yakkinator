@@ -16,8 +16,8 @@ public class SetupState
     public bool VoiceDesignModelDownloaded { get; set; }
     public bool MossDesignEnvInstalled { get; set; }
     public bool MossDesignModelDownloaded { get; set; }
-    public bool VoxCpmDesignEnvInstalled { get; set; }
-    public bool VoxCpmDesignModelDownloaded { get; set; }
+    public bool OmniVoiceDesignEnvInstalled { get; set; }
+    public bool OmniVoiceDesignModelDownloaded { get; set; }
     public string? ModelVersion { get; set; } = "IndexTTS-2";
     public DateTime? LastSetupDate { get; set; }
     public string? ErrorMessage { get; set; }
