@@ -222,7 +222,8 @@ public partial class VoiceLibraryViewModel : ObservableObject
             return;
         }
 
-        var description = DesignDescription.Trim();
+        // Pasted descriptions are often hard-wrapped; the designer wants one prose instruction.
+        var description = System.Text.RegularExpressions.Regex.Replace(DesignDescription, @"\s*\r?\n\s*", " ").Trim();
         var script = DesignScript.Trim();
         var language = DesignLanguage;
         var settings = _settingsService.Settings;

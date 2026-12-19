@@ -34,7 +34,8 @@
                                TextWrapping="Wrap" FontSize="11" Opacity="0.7" Margin="0,0,0,4" />
                     <ui:TextBox Text="{Binding DesignDescription, UpdateSourceTrigger=PropertyChanged}"
                                 PlaceholderText="e.g. A raspy middle-aged man with a warm, unhurried baritone and a calm delivery"
-                                AcceptsReturn="False" TextWrapping="Wrap" MinHeight="44" MaxHeight="80"
+                                AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="160"
+                                VerticalScrollBarVisibility="Auto"
                                 IsEnabled="{Binding IsDesigning, Converter={StaticResource InverseBoolConverter}}"
                                 Margin="0,0,0,4" />
                     <ComboBox ItemsSource="{Binding DescriptionExamples}"
