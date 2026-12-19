@@ -5,7 +5,8 @@
       ScrollViewer.CanContentScroll="True"
       Title="Voice Library">
 
-    <ScrollViewer CanContentScroll="False" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer x:Name="PageScroller" CanContentScroll="False" VerticalScrollBarVisibility="Auto"
+                  PreviewMouseWheel="PageScroller_PreviewMouseWheel">
     <StackPanel Margin="8,4,8,4" MaxWidth="640" HorizontalAlignment="Left">
 
         <!-- Voice designer -->
