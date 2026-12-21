@@ -34,6 +34,7 @@ public class RemoteServerService : IDisposable
     private readonly TTSApiClient _apiClient;
     private readonly EchoBackendService _echo;
     private readonly IndicBackendService _indic;
+    private readonly OmniVoiceBackendService _omni;
     private readonly VoiceDesignService _designer;
     private readonly VoiceLibraryService _voiceLibrary;
     private readonly MainWindowViewModel _mainVm;
@@ -48,9 +49,10 @@ public class RemoteServerService : IDisposable
     public event Action? StatusChanged;
 
     public RemoteServerService(SettingsService settingsService, SetupService setupService, TTSApiClient apiClient,
-        EchoBackendService echo, IndicBackendService indic, VoiceDesignService designer, VoiceLibraryService voiceLibrary,
-        MainWindowViewModel mainVm, GenerateViewModel generateVm)
+        EchoBackendService echo, IndicBackendService indic, OmniVoiceBackendService omni, VoiceDesignService designer,
+        VoiceLibraryService voiceLibrary, MainWindowViewModel mainVm, GenerateViewModel generateVm)
     {
+        _omni = omni;
         _designer = designer;
         _settingsService = settingsService;
         _setupService = setupService;
@@ -160,6 +162,8 @@ public class RemoteServerService : IDisposable
                       ready = _echo.IsRunning, supportsEmotion = false },
                 new { id = "indic", name = "Indic-Speak", installed = _setupService.IsIndicSetupComplete,
                       ready = _indic.IsReady, supportsEmotion = false },
+                new { id = "omnivoice", name = "OmniVoice", installed = _setupService.IsOmniVoiceSetupComplete,
+                      ready = _omni.IsReady, supportsEmotion = false },
             },
         }));
 
@@ -259,6 +263,7 @@ public class RemoteServerService : IDisposable
             case "indextts": engine = TtsEngine.IndexTTS; break;
             case "echo": engine = TtsEngine.EchoTTS; break;
             case "indic": engine = TtsEngine.IndicSpeak; break;
+            case "omnivoice": engine = TtsEngine.OmniVoice; break;
             default: return Error(StatusCodes.Status400BadRequest, "Unknown engine");
         }
 
@@ -300,7 +305,17 @@ public class RemoteServerService : IDisposable
             var switchError = await EnsureEngineAsync(engine, ct);
             if (switchError != null) return switchError;
 
-            var result = engine == TtsEngine.EchoTTS
+            var omniSeedText = Field("omni_seed").Trim();
+            var result = engine == TtsEngine.OmniVoice
+                ? await _omni.GenerateAsync(text, voicePath,
+                    new OmniVoiceSettings(
+                        Math.Clamp(I("omni_steps", 32), 4, 128),
+                        Math.Clamp(F("omni_guidance", 2.0f), 0f, 10f),
+                        Math.Clamp(F("omni_speed", 1.0f), 0.25f, 4f),
+                        int.TryParse(omniSeedText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var omniSeed)
+                            ? omniSeed : null),
+                    ct: ct)
+                : engine == TtsEngine.EchoTTS
                 ? await _echo.GenerateAsync(text, voicePath,
                     new EchoSamplerSettings(
                         Math.Clamp(I("echo_steps", 40), 1, 200),
@@ -406,6 +421,9 @@ public class RemoteServerService : IDisposable
             return Error(StatusCodes.Status503ServiceUnavailable, "IndexTTS-2 isn't set up on the PC.");
         if (engine == TtsEngine.IndicSpeak && !_setupService.IsIndicSetupComplete)
             return Error(StatusCodes.Status503ServiceUnavailable, "Indic-Speak isn't installed on the PC.");
+        if (engine == TtsEngine.OmniVoice && !_setupService.IsOmniVoiceSetupComplete)
+            return Error(StatusCodes.Status503ServiceUnavailable,
+                "OmniVoice isn't installed on the PC (install the OmniVoice voice designer in Yakkinator's Setup).");
 
         // The voice designer only loads while someone designs on the PC; the engine needs its GPU memory
         if (_designer.IsRunning) await _designer.StopAsync();
@@ -501,6 +519,7 @@ public class RemoteServerService : IDisposable
     {
         TtsEngine.EchoTTS => "echo",
         TtsEngine.IndicSpeak => "indic",
+        TtsEngine.OmniVoice => "omnivoice",
         _ => "indextts",
     };
 

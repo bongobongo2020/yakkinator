@@ -807,6 +807,7 @@ private fun HistoryRow(vm: YakViewModel, item: com.yakkinator.remote.data.Histor
                         when (item.engine) {
                             "echo" -> "Echo-TTS"
                             "indic" -> "Indic-Speak"
+                            "omnivoice" -> "OmniVoice"
                             else -> "IndexTTS-2"
                         },
                         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(item.created)),

@@ -17,6 +17,7 @@ public partial class MainWindow : FluentWindow
     private readonly SetupService _setupService;
     private readonly EchoBackendService _echo;
     private readonly IndicBackendService _indic;
+    private readonly OmniVoiceBackendService _omni;
     private readonly VoiceDesignService _designer;
     private CancellationTokenSource? _startCts;
 
@@ -27,6 +28,7 @@ public partial class MainWindow : FluentWindow
         _setupService = App.Services.GetRequiredService<SetupService>();
         _echo = App.Services.GetRequiredService<EchoBackendService>();
         _indic = App.Services.GetRequiredService<IndicBackendService>();
+        _omni = App.Services.GetRequiredService<OmniVoiceBackendService>();
         _designer = App.Services.GetRequiredService<VoiceDesignService>();
         _viewModel.SelectedEngine = App.Services.GetRequiredService<SettingsService>().Settings.Engine;
         DataContext = _viewModel;
@@ -62,14 +64,16 @@ public partial class MainWindow : FluentWindow
     }
 
     /// <summary>Stops every engine to give their GPU memory back, keeping the selected engine: it loads again on
-    /// the next generation (Echo-TTS and Indic-Speak by themselves, IndexTTS-2 through ReloadIndexTtsAsync).</summary>
+    /// the next generation (Echo-TTS, Indic-Speak and OmniVoice by themselves, IndexTTS-2 through ReloadIndexTtsAsync).</summary>
     private async Task<bool> UnloadEnginesAsync()
     {
-        var wasLoaded = _backend.IsRunning || _echo.IsRunning || _indic.IsRunning || _designer.IsRunning || _startingBackend;
+        var wasLoaded = _backend.IsRunning || _echo.IsRunning || _indic.IsRunning || _omni.IsRunning || _designer.IsRunning
+                        || _startingBackend;
         _startCts?.Cancel();
         await _backend.StopAsync();
         await _echo.StopAsync();
         await _indic.StopAsync();
+        await _omni.StopAsync();
         await _designer.StopAsync();
         _viewModel.IsBackendRunning = false;
         _viewModel.IsUnloaded = true;
@@ -108,6 +112,11 @@ public partial class MainWindow : FluentWindow
             {
                 // Echo-TTS loads lazily on the first generation (it needs the chosen voice)
                 NavigationView.Navigate(_setupService.IsEchoSetupComplete ? typeof(GeneratePage) : typeof(SetupPage));
+            }
+            else if (_viewModel.SelectedEngine == TtsEngine.OmniVoice)
+            {
+                // OmniVoice loads lazily on the first generation too
+                NavigationView.Navigate(_setupService.IsOmniVoiceSetupComplete ? typeof(GeneratePage) : typeof(SetupPage));
             }
             else if (_viewModel.SelectedEngine == TtsEngine.IndicSpeak)
             {
@@ -153,6 +162,8 @@ public partial class MainWindow : FluentWindow
                 await _echo.StopAsync();
             if (engine != TtsEngine.IndicSpeak)
                 await _indic.StopAsync();
+            if (engine != TtsEngine.OmniVoice)
+                await _omni.StopAsync();
             // Picking an engine means speech is next; the designer reloads when the user designs again
             await _designer.StopAsync();
 

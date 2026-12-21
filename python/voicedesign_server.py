@@ -194,6 +194,7 @@ class OmniVoiceDesigner:
         device = _device()
         self.model = OmniVoice.from_pretrained(model_dir, device_map=device,
                                                dtype=torch.float16 if device.startswith("cuda") else torch.float32)
+        self._prompts = {}  # (path, mtime, transcript) -> VoiceClonePrompt, for /api/speak
 
     def instruct_for(self, instruct):
         return omnivoice_instruct(instruct)
@@ -201,6 +202,33 @@ class OmniVoiceDesigner:
     def design(self, text, instruct, language, opts):
         audio = self.model.generate(text=text, instruct=instruct)
         return audio[0], 24000
+
+    def clone_prompt(self, ref_audio, ref_text):
+        """The voice-clone prompt for a sample (encoded once, then cached). Without a transcript,
+        OmniVoice's Whisper transcribes the sample; it is unloaded again right after so it doesn't
+        hold GPU memory, and the transcript is reported so the app can store it with the voice."""
+        key = (os.path.normcase(os.path.abspath(ref_audio)), os.path.getmtime(ref_audio), ref_text or "")
+        prompt = self._prompts.pop(key, None)
+        if prompt is None:
+            if not ref_text:
+                print(f"[SPEAK] No transcript for {os.path.basename(ref_audio)}: transcribing with Whisper...")
+            prompt = self.model.create_voice_clone_prompt(ref_audio=ref_audio, ref_text=ref_text or None)
+            if not ref_text and self.model._asr_pipe is not None:
+                import gc
+                import torch
+                self.model._asr_pipe = None
+                gc.collect()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+        self._prompts[key] = prompt  # most recently used last
+        while len(self._prompts) > 8:
+            self._prompts.pop(next(iter(self._prompts)))
+        return prompt
+
+    def speak(self, text, prompt, opts):
+        audio = self.model.generate(text=text, voice_clone_prompt=prompt, speed=opts.speed,
+                                    num_step=opts.num_step, guidance_scale=opts.guidance_scale)
+        return audio[0], self.model.sampling_rate or 24000
 
 
 def _load(name: str, model_dir: str, codec_dir: str | None):
@@ -305,6 +333,60 @@ def design(req: DesignRequest):
     return Response(content=_wav_bytes(audio, int(sr)), media_type="audio/wav",
                     headers={"X-Seed": str(seed), "X-Sample-Rate": str(int(sr)), "X-Engine": engine or "",
                              "X-Instruct": quote(instruct)})
+
+
+class SpeakRequest(BaseModel):
+    text: str
+    ref_audio: str               # path to the voice sample on this PC
+    ref_text: str | None = None  # what the sample says; transcribed with Whisper when missing
+    seed: int | None = None
+    num_step: int = 32
+    guidance_scale: float = 2.0
+    speed: float = 1.0
+
+
+@app.post("/api/speak")
+def speak(req: SpeakRequest):
+    """OmniVoice as a speech engine: says `text` in the voice of the sample at `ref_audio`.
+    Only for --engine omnivoice (the other designers can't clone a sample)."""
+    if designer is None:
+        raise HTTPException(status_code=503, detail="Model not loaded yet")
+    if not hasattr(designer, "speak"):
+        raise HTTPException(status_code=400, detail=f"{ENGINE_NAMES.get(engine, engine)} can't clone a voice sample")
+    text = req.text.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="The text is empty")
+    if not os.path.isfile(req.ref_audio):
+        raise HTTPException(status_code=400, detail=f"Voice sample not found: {req.ref_audio}")
+
+    import torch
+    seed = req.seed if req.seed is not None else random.randint(0, 2**31 - 1)
+    ref_text = (req.ref_text or "").strip() or None
+    try:
+        with _infer_lock:
+            prompt = designer.clone_prompt(req.ref_audio, ref_text)
+            random.seed(seed)
+            np.random.seed(seed % (2**32))
+            torch.manual_seed(seed)
+            if torch.cuda.is_available():
+                torch.cuda.manual_seed_all(seed)
+            print(f"[SPEAK] seed {seed}, {len(text)} chars, voice {os.path.basename(req.ref_audio)}")
+            audio, sr = designer.speak(text, prompt, req)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"{type(e).__name__}: {e}")
+
+    audio = np.asarray(audio, dtype=np.float32).reshape(-1)
+    if audio.size == 0:
+        raise HTTPException(status_code=500, detail="Generation produced no audio")
+    peak = float(np.max(np.abs(audio)))
+    if peak > 1.0:
+        audio = audio / peak
+    headers = {"X-Seed": str(seed), "X-Sample-Rate": str(int(sr))}
+    if ref_text is None:
+        headers["X-Ref-Text"] = quote(prompt.ref_text)  # the Whisper transcript, for the app to keep
+    return Response(content=_wav_bytes(audio, int(sr)), media_type="audio/wav", headers=headers)
 
 
 @app.post("/api/shutdown")

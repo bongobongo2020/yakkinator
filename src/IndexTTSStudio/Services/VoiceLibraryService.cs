@@ -118,6 +118,19 @@ public class VoiceLibraryService
         return destPath;
     }
 
+    /// <summary>Stores what a library voice's clip says (OmniVoice needs it; it transcribes a sample once).
+    /// Keeps everything else in the voice's settings. Doesn't raise <see cref="VoicesChanged"/>: it can run
+    /// on a worker thread, and nothing listed changes.</summary>
+    public void SetTranscript(string voicePath, string transcript)
+    {
+        var jsonPath = Path.ChangeExtension(voicePath, ".json");
+        var settings = File.Exists(jsonPath)
+            ? JsonSerializer.Deserialize<VoiceProfileSettings>(File.ReadAllText(jsonPath)) ?? new VoiceProfileSettings()
+            : new VoiceProfileSettings();
+        settings.Transcript = transcript;
+        File.WriteAllText(jsonPath, JsonSerializer.Serialize(settings));
+    }
+
     public void DeleteVoice(VoiceProfile voice)
     {
         if (File.Exists(voice.FilePath)) File.Delete(voice.FilePath);

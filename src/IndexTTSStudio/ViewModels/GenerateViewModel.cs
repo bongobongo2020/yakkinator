@@ -13,6 +13,7 @@ public partial class GenerateViewModel : ObservableObject
     private readonly TTSApiClient _apiClient;
     private readonly EchoBackendService _echo;
     private readonly IndicBackendService _indic;
+    private readonly OmniVoiceBackendService _omni;
     private readonly VoiceDesignService _designer;
     private readonly AudioPlayerService _audioPlayer;
     private readonly VoiceLibraryService _voiceLibrary;
@@ -26,6 +27,7 @@ public partial class GenerateViewModel : ObservableObject
         new(TtsEngine.IndexTTS, "IndexTTS-2", "Clones a voice sample, with emotion control"),
         new(TtsEngine.EchoTTS, "Echo-TTS", "Fast, expressive cloning of a voice sample"),
         new(TtsEngine.IndicSpeak, "Indic-Speak", "22 Indian languages, built-in voices"),
+        new(TtsEngine.OmniVoice, "OmniVoice", "Fast cloning of a voice sample, 600+ languages"),
     ];
 
     /// <summary>Refreshes each engine button's highlight and its installed/loaded line.</summary>
@@ -38,12 +40,14 @@ public partial class GenerateViewModel : ObservableObject
             {
                 TtsEngine.EchoTTS => _setupService.IsEchoSetupComplete,
                 TtsEngine.IndicSpeak => _setupService.IsIndicSetupComplete,
+                TtsEngine.OmniVoice => _setupService.IsOmniVoiceSetupComplete,
                 _ => _setupService.IsSetupComplete,
             };
             var loaded = e.Engine switch
             {
                 TtsEngine.EchoTTS => _echo.IsRunning,
                 TtsEngine.IndicSpeak => _indic.IsReady,
+                TtsEngine.OmniVoice => _omni.IsReady,
                 _ => _mainVm.IsBackendRunning,
             };
             e.Status = !e.IsInstalled ? "Not installed · see Setup"
@@ -70,14 +74,15 @@ public partial class GenerateViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsIndexTts), nameof(IsEcho), nameof(IsIndic), nameof(UsesVoiceSample),
+    [NotifyPropertyChangedFor(nameof(IsIndexTts), nameof(IsEcho), nameof(IsIndic), nameof(IsOmni), nameof(UsesVoiceSample),
         nameof(IsEngineReady), nameof(BackendStatus), nameof(EngineReadyText))]
     private TtsEngine _selectedEngine;
 
     public bool IsIndexTts => SelectedEngine == TtsEngine.IndexTTS;
     public bool IsEcho => SelectedEngine == TtsEngine.EchoTTS;
     public bool IsIndic => SelectedEngine == TtsEngine.IndicSpeak;
-    /// <summary>IndexTTS and Echo clone a voice sample; Indic-Speak uses its own voice library.</summary>
+    public bool IsOmni => SelectedEngine == TtsEngine.OmniVoice;
+    /// <summary>IndexTTS, Echo and OmniVoice clone a voice sample; Indic-Speak uses its own voice library.</summary>
     public bool UsesVoiceSample => !IsIndic;
 
     // Echo-TTS loads on the first generation (it needs the voice up front), and Indic-Speak loads in
@@ -86,6 +91,7 @@ public partial class GenerateViewModel : ObservableObject
     {
         TtsEngine.EchoTTS => _setupService.IsEchoSetupComplete,
         TtsEngine.IndicSpeak => _setupService.IsIndicSetupComplete,
+        TtsEngine.OmniVoice => _setupService.IsOmniVoiceSetupComplete,
         // Unloaded to free GPU memory: Generate loads it again first
         _ => _mainVm.IsBackendRunning || _mainVm.IsUnloaded,
     };
@@ -93,12 +99,14 @@ public partial class GenerateViewModel : ObservableObject
     {
         TtsEngine.EchoTTS => "Echo-TTS ready",
         TtsEngine.IndicSpeak => _indic.IsReady ? "Indic-Speak loaded" : "Indic-Speak installed",
+        TtsEngine.OmniVoice => _omni.IsReady ? "OmniVoice loaded" : "OmniVoice ready",
         _ => _mainVm.IsUnloaded ? "Unloaded · loads on Generate" : "Backend ready",
     };
     public string BackendStatus => SelectedEngine switch
     {
         TtsEngine.EchoTTS => "Echo-TTS isn't installed yet. Install it from the Setup page.",
         TtsEngine.IndicSpeak => "Indic-Speak isn't installed yet. Install it from the Setup page.",
+        TtsEngine.OmniVoice => "OmniVoice isn't installed yet. Install the OmniVoice voice designer from the Setup page.",
         _ => _mainVm.BackendStatus,
     };
 
@@ -154,6 +162,12 @@ public partial class GenerateViewModel : ObservableObject
     [ObservableProperty] private float _echoCfgSpeaker = 8.0f;
     [ObservableProperty] private int _echoSeed;
 
+    // OmniVoice params (sent with each request); seed empty = random
+    [ObservableProperty] private int _omniSteps = 32;
+    [ObservableProperty] private float _omniGuidance = 2.0f;
+    [ObservableProperty] private float _omniSpeed = 1.0f;
+    [ObservableProperty] private string _omniSeed = "";
+
     // State
     [ObservableProperty] private bool _isGenerating;
     [ObservableProperty] private bool _isPlaying;
@@ -167,12 +181,13 @@ public partial class GenerateViewModel : ObservableObject
     [ObservableProperty] private List<VoiceProfile> _savedVoices = [];
 
     public GenerateViewModel(TTSApiClient apiClient, EchoBackendService echo, IndicBackendService indic,
-        VoiceDesignService designer, AudioPlayerService audioPlayer, VoiceLibraryService voiceLibrary,
+        OmniVoiceBackendService omni, VoiceDesignService designer, AudioPlayerService audioPlayer, VoiceLibraryService voiceLibrary,
         MainWindowViewModel mainVm, SettingsService settingsService, SetupService setupService)
     {
         _apiClient = apiClient;
         _echo = echo;
         _indic = indic;
+        _omni = omni;
         _designer = designer;
         _audioPlayer = audioPlayer;
         _voiceLibrary = voiceLibrary;
@@ -233,6 +248,16 @@ public partial class GenerateViewModel : ObservableObject
         _setupService.OnEchoSetupCompleted += () => App.Current.Dispatcher.BeginInvoke(UpdateEngineChoices);
         _setupService.OnIndicSetupCompleted += () => App.Current.Dispatcher.BeginInvoke(UpdateEngineChoices);
         _indic.StateChanged += () => App.Current.Dispatcher.BeginInvoke(UpdateEngineChoices);
+        _omni.StateChanged += () => App.Current.Dispatcher.BeginInvoke(() =>
+        {
+            UpdateEngineChoices();
+            OnPropertyChanged(nameof(EngineReadyText));
+        });
+        _setupService.OnVoiceDesignSetupCompleted += () => App.Current.Dispatcher.BeginInvoke(() =>
+        {
+            UpdateEngineChoices();
+            OnPropertyChanged(nameof(IsEngineReady));
+        });
         UpdateEngineChoices();
         _voiceLibrary.VoicesChanged += RefreshVoices;
         RefreshVoices();
@@ -253,6 +278,7 @@ public partial class GenerateViewModel : ObservableObject
         {
             TtsEngine.EchoTTS when _setupService.IsEchoSetupComplete => "Echo-TTS loads on the first generation.",
             TtsEngine.IndicSpeak when _setupService.IsIndicSetupComplete => "Indic-Speak is loading in the background.",
+            TtsEngine.OmniVoice when _setupService.IsOmniVoiceSetupComplete => "OmniVoice loads on the first generation.",
             _ => "Ready",
         };
         _mainVm.SelectedEngine = value;
@@ -345,6 +371,19 @@ public partial class GenerateViewModel : ObservableObject
             StatusText = "Install Echo-TTS from the Setup page first.";
             return;
         }
+        if (IsOmni)
+        {
+            if (!_setupService.IsOmniVoiceSetupComplete)
+            {
+                StatusText = "Install the OmniVoice voice designer from the Setup page first.";
+                return;
+            }
+            if (!string.IsNullOrWhiteSpace(OmniSeed) && !int.TryParse(OmniSeed.Trim(), out _))
+            {
+                StatusText = "Seed must be a whole number (or empty for random).";
+                return;
+            }
+        }
         if (IsIndexTts && EmotionMode == "audio" && (string.IsNullOrWhiteSpace(EmotionAudioPath) || !System.IO.File.Exists(EmotionAudioPath)))
         {
             StatusText = "Please select an emotion reference audio file.";
@@ -376,6 +415,11 @@ public partial class GenerateViewModel : ObservableObject
                     new IndicRequest(Text, SelectedIndicSpeaker!, IndicStyle,
                         IndicTemperature, IndicTopP, IndicTopK,
                         int.TryParse(IndicSeed?.Trim(), out var seed) ? seed : null),
+                    status => App.Current.Dispatcher.BeginInvoke(() => StatusText = status))
+                : IsOmni
+                ? await _omni.GenerateAsync(Text, VoiceFilePath,
+                    new OmniVoiceSettings(OmniSteps, OmniGuidance, OmniSpeed,
+                        int.TryParse(OmniSeed?.Trim(), out var omniSeed) ? omniSeed : null),
                     status => App.Current.Dispatcher.BeginInvoke(() => StatusText = status))
                 : IsEcho
                 ? await _echo.GenerateAsync(Text, VoiceFilePath,

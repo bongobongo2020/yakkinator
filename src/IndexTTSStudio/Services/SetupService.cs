@@ -294,6 +294,9 @@ public class SetupService
     /// <summary>Qwen3-TTS, the first designer (kept for the Setup page's existing card).</summary>
     public bool IsVoiceDesignSetupComplete => IsDesignerSetupComplete(VoiceDesigner.Qwen);
 
+    /// <summary>The OmniVoice speech engine runs from the OmniVoice designer's install.</summary>
+    public bool IsOmniVoiceSetupComplete => IsDesignerSetupComplete(VoiceDesigner.OmniVoice);
+
     public bool IsAnyDesignerInstalled => VoiceDesigners.All.Any(d => IsDesignerSetupComplete(d.Id));
 
     public bool IsDesignerSetupComplete(VoiceDesigner id)

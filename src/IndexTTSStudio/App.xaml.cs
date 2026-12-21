@@ -67,6 +67,7 @@ public partial class App : Application
         services.AddSingleton<EchoBackendService>();
         services.AddSingleton<IndicBackendService>();
         services.AddSingleton<VoiceDesignService>();
+        services.AddSingleton<OmniVoiceBackendService>();
         services.AddSingleton<AudioPlayerService>();
         services.AddSingleton<VoiceLibraryService>();
         services.AddSingleton<RemoteServerService>();

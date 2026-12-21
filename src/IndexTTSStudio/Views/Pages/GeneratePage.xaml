@@ -181,6 +181,9 @@
                 <TextBlock Text="Echo-TTS takes its delivery from the voice sample; emotion controls are IndexTTS-2 only."
                            Visibility="{Binding IsEcho, Converter={StaticResource BoolToVisConverter}}"
                            TextWrapping="Wrap" Opacity="0.6" FontSize="11" Margin="0,0,0,6" />
+                <TextBlock Text="OmniVoice takes its delivery from the voice sample; emotion controls are IndexTTS-2 only. A sample with no known transcript is transcribed once (the first time downloads Whisper, ~1.6 GB)."
+                           Visibility="{Binding IsOmni, Converter={StaticResource BoolToVisConverter}}"
+                           TextWrapping="Wrap" Opacity="0.6" FontSize="11" Margin="0,0,0,6" />
                 <ui:Card Margin="0,0,0,6" Padding="8,5,8,5"
                          Background="{StaticResource RetroCard}"
                          BorderBrush="{StaticResource RetroBorder}" BorderThickness="1.5"
@@ -399,6 +402,31 @@
                         <ui:TextBox Text="{Binding EchoSeed}" Margin="0,0,0,3" />
 
                         <TextBlock Text="Changing these reloads the model on the next generation."
+                                   TextWrapping="Wrap" FontSize="10" Opacity="0.45" />
+                    </StackPanel>
+                </ui:CardExpander>
+
+                <ui:CardExpander Header="OmniVoice Parameters" Margin="0,0,0,5"
+                                 Background="{StaticResource RetroCard}"
+                                 BorderBrush="{StaticResource RetroBorder}" BorderThickness="1.5"
+                                 Visibility="{Binding IsOmni, Converter={StaticResource BoolToVisConverter}}">
+                    <StackPanel Margin="2,1,2,2">
+                        <TextBlock Text="{Binding OmniSteps, StringFormat=Steps: {0}}" FontSize="10" Opacity="0.6" />
+                        <Slider Value="{Binding OmniSteps}" Minimum="8" Maximum="64"
+                                TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,0,0,3" />
+
+                        <TextBlock Text="{Binding OmniGuidance, StringFormat=Guidance: {0:F1}}" FontSize="10" Opacity="0.6" />
+                        <Slider Value="{Binding OmniGuidance}" Minimum="1" Maximum="5"
+                                TickFrequency="0.1" IsSnapToTickEnabled="True" Margin="0,0,0,3" />
+
+                        <TextBlock Text="{Binding OmniSpeed, StringFormat=Speed: {0:F2}x}" FontSize="10" Opacity="0.6" />
+                        <Slider Value="{Binding OmniSpeed}" Minimum="0.5" Maximum="1.5"
+                                TickFrequency="0.05" IsSnapToTickEnabled="True" Margin="0,0,0,3" />
+
+                        <TextBlock Text="Seed (empty = random)" FontSize="10" Opacity="0.6" />
+                        <ui:TextBox Text="{Binding OmniSeed, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,3" />
+
+                        <TextBlock Text="Sent with each line: changing these doesn't reload the model."
                                    TextWrapping="Wrap" FontSize="10" Opacity="0.45" />
                     </StackPanel>
                 </ui:CardExpander>

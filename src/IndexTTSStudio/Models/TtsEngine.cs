@@ -5,6 +5,8 @@ public enum TtsEngine
     IndexTTS,
     EchoTTS,
     IndicSpeak,
+    /// <summary>k2-fsa OmniVoice cloning a voice sample; runs from the OmniVoice voice designer's install.</summary>
+    OmniVoice,
 }
 
 /// <summary>One engine button on the Generate page: what it is, whether it's picked, and its install/load state.</summary>

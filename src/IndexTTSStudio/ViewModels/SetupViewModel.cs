@@ -9,6 +9,7 @@ public partial class SetupViewModel : ObservableObject
 {
     private readonly SetupService _setupService;
     private readonly EchoBackendService _echo;
+    private readonly OmniVoiceBackendService _omni;
     private readonly IndicBackendService _indic;
     private readonly VoiceDesignService _designer;
 
@@ -32,10 +33,11 @@ public partial class SetupViewModel : ObservableObject
     public string HfTokenUrl => SetupService.HfTokenUrl;
 
     public SetupViewModel(SetupService setupService, EchoBackendService echo, IndicBackendService indic,
-        VoiceDesignService designer)
+        VoiceDesignService designer, OmniVoiceBackendService omni)
     {
         _setupService = setupService;
         _echo = echo;
+        _omni = omni;
         _indic = indic;
         _designer = designer;
         _setupService.OnStatusChanged += msg =>
@@ -82,11 +84,14 @@ public partial class SetupViewModel : ObservableObject
 
         try
         {
-            // A running server keeps the model files open
+            // A running server keeps the model files open (the OmniVoice engine runs from the designer's install)
             await _designer.StopAsync();
+            if (id == VoiceDesigner.OmniVoice) await _omni.StopAsync();
             await _setupService.InstallDesignerAsync(id, reinstall);
             markInstalled();
-            StatusText = $"{name} installed! Open the Voice Library page to design a voice.";
+            StatusText = id == VoiceDesigner.OmniVoice
+                ? $"{name} installed! Design voices on the Voice Library page, or pick OmniVoice as the engine on the Generate page."
+                : $"{name} installed! Open the Voice Library page to design a voice.";
         }
         catch (Exception ex)
         {

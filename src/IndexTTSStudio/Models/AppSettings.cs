@@ -7,7 +7,8 @@ public class AppSettings
     public int ApiPort { get; set; } = 5299;
     public int EchoApiPort { get; set; } = 5300;
     public int IndicApiPort { get; set; } = 5302;
-    public int VoiceDesignApiPort { get; set; } = 5303;
+    public int VoiceDesignApiPort { get; set; } = 5303; // designers use 5303-5305
+    public int OmniVoiceApiPort { get; set; } = 5306;
 
     // Indic-Speak: last-used voice and style (it has a fixed voice library, no cloning)
     public string IndicLanguage { get; set; } = "hi";
