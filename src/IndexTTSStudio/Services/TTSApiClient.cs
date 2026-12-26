@@ -20,7 +20,7 @@ public class TTSApiClient : IDisposable
     {
         _baseUrl = $"http://127.0.0.1:{port}";
         // Long texts on slower GPUs (or CPU) can take well over 10 minutes
-        _http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
+        _http = new HttpClient { Timeout = GpuInfo.GenerationTimeout };
         _settingsService = settingsService;
     }
 

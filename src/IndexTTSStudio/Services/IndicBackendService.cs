@@ -26,7 +26,7 @@ public class IndicBackendService : IDisposable
     private readonly SettingsService _settingsService;
     private readonly HttpClient _probe = new() { Timeout = TimeSpan.FromSeconds(5) };
     // Long texts are generated sentence by sentence and can take many minutes
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(30) };
+    private readonly HttpClient _http = new() { Timeout = GpuInfo.GenerationTimeout };
     private readonly SemaphoreSlim _startGate = new(1, 1);
     private readonly StringBuilder _fullLog = new();
     private readonly object _logLock = new();

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IndexTTSStudio.Helpers;
 using IndexTTSStudio.Models;
 using IndexTTSStudio.Services;
 
@@ -28,6 +29,10 @@ public partial class SetupViewModel : ObservableObject
     [ObservableProperty] private bool _isOmniVoiceDesignInstalled;
     /// <summary>Hugging Face read token, used once for the gated download and never saved.</summary>
     [ObservableProperty] private string _hfToken = "";
+
+    /// <summary>No NVIDIA GPU: the page says so, and Echo-TTS can't be installed.</summary>
+    public bool IsCpuOnly => !GpuInfo.HasNvidia;
+    public bool CanInstallEcho => GpuInfo.HasNvidia;
 
     public string IndicModelUrl => SetupService.IndicModelUrl;
     public string HfTokenUrl => SetupService.HfTokenUrl;

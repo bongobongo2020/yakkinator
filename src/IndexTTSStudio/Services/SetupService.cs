@@ -77,8 +77,9 @@ public class SetupService
                            !line.TrimStart().StartsWith("at ") &&
                            !string.IsNullOrWhiteSpace(line)));
 
+    /// <summary>Echo-TTS's exe is linked against nvcuda.dll, so it can't even start without an NVIDIA driver.</summary>
     public bool IsEchoSetupComplete =>
-        _state.EchoRuntimeInstalled && _state.EchoModelsDownloaded && EchoBackendService.IsInstalled;
+        GpuInfo.HasNvidia && _state.EchoRuntimeInstalled && _state.EchoModelsDownloaded && EchoBackendService.IsInstalled;
 
     /// <summary>Raised when the Echo-TTS install finishes successfully.</summary>
     public event Action? OnEchoSetupCompleted;
@@ -96,6 +97,9 @@ public class SetupService
     /// <summary>Downloads the portable Echo-TTS runtime (with its CUDA DLLs) and the Q8 model weights.</summary>
     public async Task InstallEchoAsync(bool force = false, CancellationToken ct = default)
     {
+        if (!GpuInfo.HasNvidia)
+            throw Fail(EchoBackendService.NeedsNvidiaMessage);
+
         PathHelper.EnsureDirectories();
         Directory.CreateDirectory(PathHelper.EchoDir);
 
@@ -175,7 +179,15 @@ public class SetupService
     public const string IndicModelRepo = "bodhan-ai/indic-speak";
     public const string IndicModelUrl = "https://huggingface.co/bodhan-ai/indic-speak";
     public const string HfTokenUrl = "https://huggingface.co/settings/tokens";
-    private const string TorchIndexUrl = "https://download.pytorch.org/whl/cu128";
+
+    /// <summary>
+    /// Arguments that install PyTorch for this PC's hardware. A reinstall replaces the build already there:
+    /// uv would otherwise count a CPU build as satisfying "torch" after an NVIDIA card is added (or the reverse).
+    /// </summary>
+    private static string TorchInstallArgs(string packages, bool force) =>
+        $"{packages} --index-url {GpuInfo.TorchIndexUrl}" +
+        (force ? " --reinstall-package torch --reinstall-package torchaudio" : "");
+
     private const string IndicPackages =
         "\"transformers>=5\" snac soundfile numpy safetensors accelerate fastapi uvicorn \"huggingface_hub[hf_xet]\"";
 
@@ -226,10 +238,10 @@ public class SetupService
                 throw Fail($"Couldn't create the Indic-Speak environment: {venvErr}");
 
             Progress(0.10);
-            Status("Installing PyTorch with CUDA (~2.5 GB, this takes a while)...");
+            Status(GpuInfo.TorchInstallStatus);
             var py = $"--python \"{PathHelper.IndicPython}\"";
             var (torchExit, _, torchErr) = await ProcessHelper.RunAsync(uv,
-                $"pip install {py} torch --index-url {TorchIndexUrl}",
+                $"pip install {py} {TorchInstallArgs("torch", force)}",
                 workingDirectory: PathHelper.IndicDir, ct: ct, onOutput: s => Status($"PyTorch: {s}"));
             if (torchExit != 0)
                 throw Fail($"Failed to install PyTorch: {FilterDownloadErrors(torchErr)}");
@@ -340,7 +352,7 @@ public class SetupService
     {
         // MOSS's remote code needs Transformers 5.0.0; these are its own pinned runtime versions
         VoiceDesigner.Moss => new(
-            "\"torch==2.9.1+cu128\" \"torchaudio==2.9.1+cu128\"",
+            $"\"torch==2.9.1{GpuInfo.TorchBuildTag}\" \"torchaudio==2.9.1{GpuInfo.TorchBuildTag}\"",
             "\"transformers==5.0.0\" \"accelerate>=1.10.1\" safetensors numpy tqdm einops tiktoken librosa scipy orjson " +
             "soundfile fastapi uvicorn \"huggingface_hub[hf_xet]\"",
             null,
@@ -348,7 +360,7 @@ public class SetupService
             "~11 GB"),
         // OmniVoice's README pins PyTorch 2.8; the model folder includes its audio tokenizer
         VoiceDesigner.OmniVoice => new(
-            "\"torch==2.8.0+cu128\" \"torchaudio==2.8.0+cu128\"",
+            $"\"torch==2.8.0{GpuInfo.TorchBuildTag}\" \"torchaudio==2.8.0{GpuInfo.TorchBuildTag}\"",
             "\"omnivoice==0.2.1\" soundfile fastapi uvicorn \"huggingface_hub[hf_xet]\"",
             null,
             [("k2-fsa/OmniVoice", "model")],
@@ -400,10 +412,10 @@ public class SetupService
                 throw Fail($"Couldn't create the {info.Name} environment: {venvErr}");
 
             Progress(0.10);
-            Status("Installing PyTorch with CUDA (~2.5 GB, this takes a while)...");
+            Status(GpuInfo.TorchInstallStatus);
             var py = $"--python \"{info.Python}\"";
             var (torchExit, _, torchErr) = await ProcessHelper.RunAsync(uv,
-                $"pip install {py} {recipe.TorchPackages} --index-url {TorchIndexUrl}",
+                $"pip install {py} {TorchInstallArgs(recipe.TorchPackages, force)}",
                 workingDirectory: info.WorkDir, ct: ct, onOutput: s => Status($"PyTorch: {s}"));
             if (torchExit != 0)
                 throw Fail($"Failed to install PyTorch: {FilterDownloadErrors(torchErr)}");
@@ -584,6 +596,36 @@ print(f'Downloaded: {{path}}')
         Status("Model download complete!");
     }
 
+    /// <summary>
+    /// IndexTTS's pyproject.toml always asks for the CUDA build of PyTorch on Windows. Without an NVIDIA GPU,
+    /// point it at PyTorch's CPU index instead. This has to be in the project file: the backend starts with
+    /// "uv run", which re-syncs to it every time and would bring CUDA back. Returns true if it changed.
+    /// </summary>
+    private async Task<bool> SelectIndexTtsTorchBuildAsync(CancellationToken ct)
+    {
+        const string cpuIndex = "https://download.pytorch.org/whl/cpu";
+        var pyproject = Path.Combine(PathHelper.BackendDir, "pyproject.toml");
+        if (!File.Exists(pyproject)) return false;
+        var text = await File.ReadAllTextAsync(pyproject, ct);
+
+        if (GpuInfo.HasNvidia)
+        {
+            if (!text.Contains(cpuIndex)) return false;
+            // An NVIDIA card was added since a CPU install: back to the repo's own files
+            var (exitCode, _, error) = await ProcessHelper.RunAsync("git", "checkout -- pyproject.toml uv.lock",
+                workingDirectory: PathHelper.BackendDir, ct: ct);
+            if (exitCode != 0)
+                throw Fail($"Couldn't switch IndexTTS-2 back to the CUDA version of PyTorch: {error}");
+            return true;
+        }
+
+        var cpuText = System.Text.RegularExpressions.Regex.Replace(
+            text, @"https://download\.pytorch\.org/whl/cu\d+", cpuIndex);
+        if (cpuText == text) return false;
+        await File.WriteAllTextAsync(pyproject, cpuText, ct);
+        return true;
+    }
+
     public async Task RunFullSetupAsync(CancellationToken ct = default)
     {
         PathHelper.EnsureDirectories();
@@ -650,9 +692,17 @@ print(f'Downloaded: {{path}}')
         Progress(0.40);
 
         // Step 5: Install Python dependencies with uv
+        if (await SelectIndexTtsTorchBuildAsync(ct))
+        {
+            // Whatever is installed was the other build; the sync below swaps it
+            _state.DependenciesInstalled = false;
+            SaveState();
+        }
         if (!_state.DependenciesInstalled)
         {
-            Status("Installing Python dependencies (this will take several minutes)...");
+            Status(GpuInfo.HasNvidia
+                ? "Installing Python dependencies (this will take several minutes)..."
+                : "No NVIDIA GPU found: installing Python dependencies with the CPU version of PyTorch (no CUDA)...");
             var (exitCode, _, error) = await ProcessHelper.RunAsync(
                 uv, "sync --extra webui",
                 workingDirectory: PathHelper.BackendDir, ct: ct,

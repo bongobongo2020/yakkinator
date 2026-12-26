@@ -35,8 +35,8 @@ Verify:
 python --version
 ```
 
-### 2. CUDA Toolkit (NVIDIA GPU recommended)
-IndexTTS-2 runs significantly faster on a CUDA-capable GPU.
+### 2. CUDA Toolkit (NVIDIA GPU only, optional)
+The **Setup** page detects your GPU: with an NVIDIA card it installs PyTorch with CUDA, and without one (AMD, Intel or no graphics card) it installs the CPU version instead, so you can skip this step. Everything except Echo-TTS runs on the CPU, but much slower.
 
 - Download CUDA 11.8 or 12.x from [developer.nvidia.com/cuda-downloads](https://developer.nvidia.com/cuda-downloads)
 - CPU-only mode works but is slow
@@ -112,7 +112,7 @@ Click one of the **engine buttons** at the top of the Generate page to switch. T
 
 - **IndexTTS-2** (default): voice cloning with emotion control (reference audio, sliders, or inferred from text).
 - **Indic-Speak**: [bodhan-ai/indic-speak](https://huggingface.co/bodhan-ai/indic-speak), built for 22 Indian languages plus Indian English, with 95 built-in voices. Pick a **language** and **speaker** instead of a voice sample (it can't clone voices). Mixed text like Hinglish, numbers and formulas stays in one voice. An optional **style** can be an emotion label (`ANGER`, `FEAR`) or a short description; style control is still preview quality. Install it from the **Setup** page (PyTorch ~2.5 GB + model ~6.6 GB, NVIDIA GPU with ~10 GB VRAM recommended). The model is gated: accept its license on Hugging Face, create a Read token at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens), and paste it into Setup. The token is used for that download only and isn't saved. Weights are under the Indic Open Model License.
-- **Echo-TTS**: a fast C++ engine ([echo-tts-cpp](https://github.com/Cirius0310/echo-tts-cpp)) that clones the voice sample directly. Install it once from the **Setup** page (portable runtime ~1.7 GB + Q8 model ~5 GB, NVIDIA GPU required). Its model weights and outputs are CC-BY-NC-SA 4.0, so non-commercial use only.
+- **Echo-TTS**: a fast C++ engine ([echo-tts-cpp](https://github.com/Cirius0310/echo-tts-cpp)) that clones the voice sample directly. Install it once from the **Setup** page (portable runtime ~1.7 GB + Q8 model ~5 GB, NVIDIA GPU required: it has no CPU version). Its model weights and outputs are CC-BY-NC-SA 4.0, so non-commercial use only.
 
 Only one engine is loaded at a time, so switching frees the others' GPU memory. You can't switch while a generation is running. Indic-Speak starts loading as soon as you pick it, and long texts are generated sentence by sentence. Echo-TTS loads on your first generation, and reloads when you use a new voice or change its parameters.
 
@@ -128,7 +128,7 @@ Don't have a voice sample? Describe one. The **Voice Library** page has a **Desi
 | [MOSS-VoiceGenerator](https://huggingface.co/OpenMOSS-Team/MOSS-VoiceGenerator) | **Irish** accents, also Scottish and British | ~11 GB |
 | [OmniVoice](https://github.com/k2-fsa/OmniVoice) | Fast (about a second per clip) and small. Takes attributes, not free text: gender, age, pitch, whisper, and an English accent such as British, American, Indian or Russian | ~3.1 GB |
 
-Each also installs PyTorch (~2.5 GB) in its own environment and needs an NVIDIA GPU with free VRAM (6–8 GB for Qwen3-TTS and MOSS, less for OmniVoice). The accent picks come from a test with the [CommonAccent](https://huggingface.co/Jzuluaga/accent-id-commonaccent_ecapa) accent classifier: Qwen3-TTS turned Irish and Scottish requests into American accents, and MOSS was the only designer that produced Irish ones and was close on Scottish. OmniVoice picks its attributes out of your description ("Female, 28, Polish roots, low contralto" becomes *female, young adult, low pitch, russian accent*) and the panel shows what it used. Accents it doesn't have map to the closest one it does (Scottish and Irish to British, Eastern European to Russian).
+Each also installs PyTorch (~2.5 GB with CUDA, far less for the CPU version) in its own environment. An NVIDIA GPU with free VRAM is recommended (6–8 GB for Qwen3-TTS and MOSS, less for OmniVoice); without one they run on the CPU, slowly. The accent picks come from a test with the [CommonAccent](https://huggingface.co/Jzuluaga/accent-id-commonaccent_ecapa) accent classifier: Qwen3-TTS turned Irish and Scottish requests into American accents, and MOSS was the only designer that produced Irish ones and was close on Scottish. OmniVoice picks its attributes out of your description ("Female, 28, Polish roots, low contralto" becomes *female, young adult, low pitch, russian accent*) and the panel shows what it used. Accents it doesn't have map to the closest one it does (Scottish and Irish to British, Eastern European to Russian).
 
 1. Pick a designer and describe the voice (age, gender, accent, timbre, pace, mood), e.g. *"A middle-aged man with a strong Scottish accent from Glasgow, gruff but warm"*. The example list includes Irish and Scottish prompts that switch to the right designer.
 2. Edit the sample script it will read (~10 to 15 s of neutral speech makes the best reference).
@@ -162,7 +162,7 @@ The **Setup** page installs each engine and voice designer into its own environm
 |---|---|
 | `python not found` | Re-install Python and check "Add to PATH" |
 | `indextts not found` | Run `pip install indextts` in terminal |
-| Slow generation | Enable GPU — install CUDA and the matching torch version |
+| Slow generation | Normal without an NVIDIA GPU: everything runs on the CPU, and OmniVoice is the smallest engine. If you added an NVIDIA card after installing, install its driver and reinstall the engines from **Setup** (for IndexTTS-2, delete `%LOCALAPPDATA%\IndexTTSStudio\setup-state.json` first so **Begin Setup** comes back) |
 | Model not found | Ensure `checkpoints/config.yaml` exists next to the .exe |
 | Voice designer runs out of GPU memory | Close other GPU apps; designing already unloads the speech engine. MOSS decodes on the CPU (slower) when less than ~9 GB is free |
 | Designed accent sounds American | Switch designer: MOSS for Irish and Scottish. Seeds vary, so design a few candidates |

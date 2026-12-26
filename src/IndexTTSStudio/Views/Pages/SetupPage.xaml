@@ -28,6 +28,13 @@
                         Severity="Error"
                         Margin="0,0,0,4" />
 
+            <ui:InfoBar Title="No NVIDIA GPU found"
+                        Message="Engines install with the CPU version of PyTorch, without CUDA. They work, but generate much slower than on an NVIDIA GPU. OmniVoice is the smallest. Echo-TTS can't run on this PC. If this PC does have an NVIDIA card, install its driver and restart Yakkinator before installing."
+                        IsOpen="{Binding IsCpuOnly, Mode=OneWay}"
+                        IsClosable="False"
+                        Severity="Informational"
+                        Margin="0,0,0,4" />
+
             <!-- Engines: SetupPage.xaml.cs puts the ones that aren't installed first and expands only those -->
             <StackPanel x:Name="EngineList">
 
@@ -53,7 +60,7 @@
                             <Run>The main engine: clones a voice sample, with emotion control. Installs uv, the IndexTTS-2 repository and its Python dependencies, and the model checkpoints (~2-4 GB from Hugging Face).</Run>
                             <LineBreak/>
                             <Run FontWeight="SemiBold">Needs:</Run>
-                            <Run> Git (</Run><Hyperlink NavigateUri="https://git-scm.com">git-scm.com</Hyperlink><Run>), an NVIDIA GPU with CUDA 12.8+ drivers, ~5 GB free disk space.</Run>
+                            <Run> Git (</Run><Hyperlink NavigateUri="https://git-scm.com">git-scm.com</Hyperlink><Run>), ~5 GB free disk space. An NVIDIA GPU (CUDA 12.8+ drivers) is recommended; without one it runs on the CPU, slowly.</Run>
                         </TextBlock>
                         <StackPanel Orientation="Horizontal">
                             <ui:Button Content="Begin Setup"
@@ -97,7 +104,7 @@
                             <Hyperlink NavigateUri="https://github.com/Cirius0310/echo-tts-cpp">Echo-TTS C++</Hyperlink>
                             <Run>. Downloads a portable runtime (~1.7 GB, CUDA libraries included) and the Q8 model (~5 GB). Needs an NVIDIA GPU. Model weights are licensed CC-BY-NC-SA 4.0 (non-commercial).</Run>
                         </TextBlock>
-                        <StackPanel Orientation="Horizontal">
+                        <StackPanel Orientation="Horizontal" IsEnabled="{Binding CanInstallEcho}">
                             <ui:Button Content="Install Echo-TTS"
                                        Appearance="Primary"
                                        Icon="{ui:SymbolIcon ArrowDownload24}"
@@ -136,7 +143,7 @@
                         <TextBlock TextWrapping="Wrap" FontSize="11" Margin="0,0,0,5">
                             <Run>An engine for 22 Indian languages plus Indian English: </Run>
                             <Hyperlink NavigateUri="https://huggingface.co/bodhan-ai/indic-speak">Indic-Speak</Hyperlink>
-                            <Run>. 95 built-in voices with natural Hinglish-style code-switching (no voice cloning). Downloads PyTorch (~2.5 GB) and the model (~6.6 GB). Needs an NVIDIA GPU with ~10 GB VRAM. Licensed under the Indic Open Model License.</Run>
+                            <Run>. 95 built-in voices with natural Hinglish-style code-switching (no voice cloning). Downloads PyTorch (~2.5 GB with an NVIDIA GPU, far less without) and the model (~6.6 GB). An NVIDIA GPU with ~10 GB VRAM is recommended. Licensed under the Indic Open Model License.</Run>
                         </TextBlock>
                         <TextBlock TextWrapping="Wrap" FontSize="11" Margin="0,0,0,5"
                                    Visibility="{Binding IsIndicInstalled, Converter={StaticResource InverseBoolToVisConverter}}">
@@ -189,7 +196,7 @@
                         <TextBlock TextWrapping="Wrap" FontSize="11" Margin="0,0,0,5">
                             <Run>Create original voices from a description ("a raspy middle-aged man with a warm, unhurried voice") with </Run>
                             <Hyperlink NavigateUri="https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign">Qwen3-TTS VoiceDesign</Hyperlink>
-                            <Run>, then save them to the Voice Library for Echo-TTS and IndexTTS-2 to clone. Downloads PyTorch (~2.5 GB) and the model (~4.5 GB). Needs an NVIDIA GPU with ~6 GB free VRAM; the other engines are unloaded while you design. Licensed under Apache-2.0.</Run>
+                            <Run>, then save them to the Voice Library for Echo-TTS and IndexTTS-2 to clone. Downloads PyTorch (~2.5 GB with an NVIDIA GPU, far less without) and the model (~4.5 GB). An NVIDIA GPU with ~6 GB free VRAM is recommended; the other engines are unloaded while you design. Licensed under Apache-2.0.</Run>
                         </TextBlock>
                         <StackPanel Orientation="Horizontal">
                             <ui:Button Content="Install Voice Designer"
@@ -230,7 +237,7 @@
                         <TextBlock TextWrapping="Wrap" FontSize="11" Margin="0,0,0,5">
                             <Run>A second voice designer: </Run>
                             <Hyperlink NavigateUri="https://huggingface.co/OpenMOSS-Team/MOSS-VoiceGenerator">MOSS-VoiceGenerator</Hyperlink>
-                            <Run>. In Yakkinator's accent test it was the only designer that produces Irish accents, and it is good at Scottish and British ones. English and Chinese. Downloads PyTorch (~2.5 GB), the model (~4.2 GB) and its audio tokenizer (~7.1 GB). Needs an NVIDIA GPU with ~8 GB free VRAM. Licensed under Apache-2.0.</Run>
+                            <Run>. In Yakkinator's accent test it was the only designer that produces Irish accents, and it is good at Scottish and British ones. English and Chinese. Downloads PyTorch (~2.5 GB with an NVIDIA GPU, far less without), the model (~4.2 GB) and its audio tokenizer (~7.1 GB). An NVIDIA GPU with ~8 GB free VRAM is recommended. Licensed under Apache-2.0.</Run>
                         </TextBlock>
                         <StackPanel Orientation="Horizontal">
                             <ui:Button Content="Install MOSS"
@@ -271,7 +278,7 @@
                         <TextBlock TextWrapping="Wrap" FontSize="11" Margin="0,0,0,5">
                             <Run>A third voice designer: </Run>
                             <Hyperlink NavigateUri="https://github.com/k2-fsa/OmniVoice">OmniVoice</Hyperlink>
-                            <Run>. A small (0.6B), fast designer. It doesn't read free-form descriptions: it understands gender, age (child to elderly), pitch (very low to very high), whisper, and an English accent (American, British, Australian, Canadian, Indian, Chinese, Korean, Japanese, Portuguese or Russian), and Yakkinator picks those words out of your description. English and Chinese. Downloads PyTorch (~2.5 GB) and the model (~3.1 GB). Needs an NVIDIA GPU with ~4 GB free VRAM. The code is Apache-2.0, but the model is CC BY-NC (non-commercial).</Run>
+                            <Run>. A small (0.6B), fast designer. It doesn't read free-form descriptions: it understands gender, age (child to elderly), pitch (very low to very high), whisper, and an English accent (American, British, Australian, Canadian, Indian, Chinese, Korean, Japanese, Portuguese or Russian), and Yakkinator picks those words out of your description. English and Chinese. Downloads PyTorch (~2.5 GB with an NVIDIA GPU, far less without) and the model (~3.1 GB). An NVIDIA GPU with ~4 GB free VRAM is recommended. The code is Apache-2.0, but the model is CC BY-NC (non-commercial).</Run>
                         </TextBlock>
                         <StackPanel Orientation="Horizontal">
                             <ui:Button Content="Install OmniVoice"

@@ -31,7 +31,7 @@ public class VoiceDesignService : IDisposable
     private readonly int _basePort;
     private VoiceDesignerInfo? _current;
     private readonly HttpClient _probe = new() { Timeout = TimeSpan.FromSeconds(5) };
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(10) };
+    private readonly HttpClient _http = new() { Timeout = GpuInfo.HasNvidia ? TimeSpan.FromMinutes(10) : GpuInfo.GenerationTimeout };
     private readonly SemaphoreSlim _startGate = new(1, 1);
     private readonly StringBuilder _fullLog = new();
     private readonly object _logLock = new();

@@ -32,7 +32,7 @@ public class OmniVoiceBackendService : IDisposable
     private readonly VoiceLibraryService _voiceLibrary;
     private readonly HttpClient _probe = new() { Timeout = TimeSpan.FromSeconds(5) };
     // Long texts are generated in chunks; a first sample without a transcript also downloads Whisper
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(30) };
+    private readonly HttpClient _http = new() { Timeout = GpuInfo.GenerationTimeout };
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly StringBuilder _fullLog = new();
     private readonly object _logLock = new();

@@ -50,6 +50,10 @@ public class EchoBackendService : IDisposable
         _port = settingsService.Settings.EchoApiPort;
     }
 
+    public const string NeedsNvidiaMessage =
+        "Echo-TTS only runs on an NVIDIA GPU, and none was found on this PC (or its driver isn't installed). " +
+        "Use OmniVoice or IndexTTS-2 instead: they also run on the CPU.";
+
     public static bool IsInstalled =>
         File.Exists(PathHelper.EchoExe) && File.Exists(PathHelper.EchoModelFile) &&
         File.Exists(PathHelper.EchoDacEncoder) && File.Exists(PathHelper.EchoDacDecoder);
@@ -165,6 +169,9 @@ public class EchoBackendService : IDisposable
     {
         if (!IsInstalled)
             throw new InvalidOperationException("Echo-TTS is not installed. Install it from the Setup page.");
+
+        if (!GpuInfo.HasNvidia)
+            throw new InvalidOperationException(NeedsNvidiaMessage);
 
         KillStaleServers();
 

@@ -50,7 +50,8 @@ public partial class GenerateViewModel : ObservableObject
                 TtsEngine.OmniVoice => _omni.IsReady,
                 _ => _mainVm.IsBackendRunning,
             };
-            e.Status = !e.IsInstalled ? "Not installed · see Setup"
+            e.Status = e.Engine == TtsEngine.EchoTTS && !GpuInfo.HasNvidia ? "Needs an NVIDIA GPU"
+                : !e.IsInstalled ? "Not installed · see Setup"
                 : loaded ? "Loaded"
                 : e.IsSelected ? "Selected · loads when needed"
                 : "Installed";

@@ -49,10 +49,11 @@ _infer_lock = threading.Lock()
 
 def _device():
     import torch
-    # YAK_DESIGN_DEVICE=cpu is for testing only: it works, but takes a minute or more per clip
-    device = os.environ.get("YAK_DESIGN_DEVICE", "cuda:0")
+    # Without an NVIDIA GPU everything runs on the CPU: slower, but it works. YAK_DESIGN_DEVICE overrides.
+    device = os.environ.get("YAK_DESIGN_DEVICE") or ("cuda:0" if torch.cuda.is_available() else "cpu")
     if device.startswith("cuda") and not torch.cuda.is_available():
-        raise RuntimeError("No CUDA GPU found. The voice designer needs an NVIDIA GPU.")
+        raise RuntimeError(f"YAK_DESIGN_DEVICE is {device}, but PyTorch finds no CUDA GPU.")
+    print(f"[DESIGN] Device: {device}")
     return device
 
 
