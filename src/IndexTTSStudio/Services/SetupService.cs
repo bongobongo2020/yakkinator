@@ -321,6 +321,7 @@ public class SetupService
     {
         VoiceDesigner.Moss => (_state.MossDesignEnvInstalled, _state.MossDesignModelDownloaded),
         VoiceDesigner.OmniVoice => (_state.OmniVoiceDesignEnvInstalled, _state.OmniVoiceDesignModelDownloaded),
+        VoiceDesigner.Breeze => (_state.BreezeDesignEnvInstalled, _state.BreezeDesignModelDownloaded),
         _ => (_state.VoiceDesignEnvInstalled, _state.VoiceDesignModelDownloaded),
     };
 
@@ -336,6 +337,10 @@ public class SetupService
                 if (env is { } ve) _state.OmniVoiceDesignEnvInstalled = ve;
                 if (model is { } vm) _state.OmniVoiceDesignModelDownloaded = vm;
                 break;
+            case VoiceDesigner.Breeze:
+                if (env is { } be) _state.BreezeDesignEnvInstalled = be;
+                if (model is { } bm) _state.BreezeDesignModelDownloaded = bm;
+                break;
             default:
                 if (env is { } qe) _state.VoiceDesignEnvInstalled = qe;
                 if (model is { } qm) _state.VoiceDesignModelDownloaded = qm;
@@ -346,7 +351,11 @@ public class SetupService
 
     /// <summary>How to install one designer: PyTorch build, packages, and the Hugging Face repos it needs.</summary>
     private record DesignerRecipe(string TorchPackages, string Packages, string? NoDepsPackages,
-        (string Repo, string Folder)[] Downloads, string DownloadSize);
+        (string Repo, string Folder)[] Downloads, string DownloadSize, string? CodeZipUrl = null);
+
+    /// <summary>Breeze's inference code, pinned to the commit Yakkinator was tested with.</summary>
+    private const string BreezeCodeZipUrl =
+        "https://github.com/breezeblue-ai/breeze-tts/archive/a43d19e718b322e1cb3b2aa66f6d37d7945f4b21.zip";
 
     private static DesignerRecipe RecipeFor(VoiceDesigner id) => id switch
     {
@@ -365,16 +374,28 @@ public class SetupService
             null,
             [("k2-fsa/OmniVoice", "model")],
             "~3.1 GB"),
+        // Breeze's audio tokenizer is Qwen3-TTS's, so it needs the same packages; PyTorch is its own pin
+        VoiceDesigner.Breeze => new(
+            $"\"torch==2.9.1{GpuInfo.TorchBuildTag}\" \"torchaudio==2.9.1{GpuInfo.TorchBuildTag}\"",
+            QwenTtsPackages,
+            QwenTtsNoDepsPackage,
+            [("BreezeBlue/Breeze-TTS-2", "model")],
+            "~7.7 GB",
+            BreezeCodeZipUrl),
         // qwen-tts is installed without its dependencies so its Gradio demo (unused here) isn't pulled in;
         // these are the rest of its requirements, with its transformers/accelerate pins.
         _ => new(
             "torch torchaudio",
-            "\"transformers==4.57.3\" \"accelerate==1.12.0\" librosa soundfile sox onnxruntime einops numpy " +
-            "fastapi uvicorn \"huggingface_hub[hf_xet]\"",
-            "\"qwen-tts==0.1.1\"",
+            QwenTtsPackages,
+            QwenTtsNoDepsPackage,
             [("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", "model")],
             "~4.5 GB"),
     };
+
+    private const string QwenTtsPackages =
+        "\"transformers==4.57.3\" \"accelerate==1.12.0\" librosa soundfile sox onnxruntime einops numpy " +
+        "fastapi uvicorn \"huggingface_hub[hf_xet]\"";
+    private const string QwenTtsNoDepsPackage = "\"qwen-tts==0.1.1\"";
 
     private const string DesignerDownloadScript = """
         import sys
@@ -388,11 +409,13 @@ public class SetupService
 
     /// <summary>
     /// Creates a voice designer's own Python environment (their dependencies clash) and downloads its
-    /// model(s) from Hugging Face. None of the models are gated (OmniVoice's model is CC BY-NC; the others are Apache-2.0).
+    /// model(s) from Hugging Face. None of the models are gated (Breeze's and OmniVoice's are non-commercial; the others are Apache-2.0).
     /// </summary>
     public async Task InstallDesignerAsync(VoiceDesigner id, bool force = false, CancellationToken ct = default)
     {
         var info = VoiceDesigners.Get(id);
+        if (info.NeedsNvidia && !GpuInfo.HasNvidia)
+            throw Fail($"{info.Name} needs an NVIDIA GPU. Use another voice designer instead: they also run on the CPU.");
         var recipe = RecipeFor(id);
         PathHelper.EnsureDirectories();
         Directory.CreateDirectory(info.WorkDir);
@@ -438,6 +461,9 @@ public class SetupService
         }
         Progress(0.45);
 
+        if (recipe.CodeZipUrl != null && info.CodeDir != null && (force || !info.IsInstalled))
+            await InstallDesignerCodeAsync(info, recipe.CodeZipUrl, ct);
+
         if (force || !modelDone || !info.IsInstalled)
         {
             var scriptPath = Path.Combine(info.WorkDir, "_download.py");
@@ -473,6 +499,31 @@ public class SetupService
         SaveState();
         Status($"{info.Name} installed! Open the Voice Library page to design a voice.");
         OnVoiceDesignSetupCompleted?.Invoke();
+    }
+
+    /// <summary>Downloads a GitHub source zip and puts its contents (without the zip's top folder) in the designer's CodeDir.</summary>
+    private async Task InstallDesignerCodeAsync(VoiceDesignerInfo info, string zipUrl, CancellationToken ct)
+    {
+        var zipPath = Path.Combine(info.WorkDir, "_code.zip");
+        var tempDir = Path.Combine(info.WorkDir, "_code");
+        try
+        {
+            await DownloadFileAsync(zipUrl, zipPath, $"{info.Name} code", 0.45, 0.46, ct);
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            await Task.Run(() => System.IO.Compression.ZipFile.ExtractToDirectory(zipPath, tempDir), ct);
+            if (Directory.Exists(info.CodeDir)) Directory.Delete(info.CodeDir, true);
+            Directory.Move(Directory.GetDirectories(tempDir).Single(), info.CodeDir!);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException
+                                       or InvalidOperationException or UnauthorizedAccessException)
+        {
+            throw Fail($"Failed to install {info.Name}'s code: {ex.Message}");
+        }
+        finally
+        {
+            if (File.Exists(zipPath)) File.Delete(zipPath);
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+        }
     }
 
     private async Task DownloadFileAsync(string url, string destPath, string label,

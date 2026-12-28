@@ -30,7 +30,7 @@ public partial class SetupPage : System.Windows.Controls.Page
     {
         if (e.PropertyName is nameof(SetupViewModel.IsComplete) or nameof(SetupViewModel.IsEchoInstalled)
             or nameof(SetupViewModel.IsIndicInstalled) or nameof(SetupViewModel.IsVoiceDesignInstalled)
-            or nameof(SetupViewModel.IsMossDesignInstalled) or nameof(SetupViewModel.IsOmniVoiceDesignInstalled))
+            or nameof(SetupViewModel.IsBreezeDesignInstalled) or nameof(SetupViewModel.IsMossDesignInstalled) or nameof(SetupViewModel.IsOmniVoiceDesignInstalled))
             Dispatcher.BeginInvoke(ArrangeEngines);
     }
 
@@ -45,6 +45,7 @@ public partial class SetupPage : System.Windows.Controls.Page
             (IndexTtsCard, _viewModel.IsComplete),
             (EchoCard, _viewModel.IsEchoInstalled),
             (IndicCard, _viewModel.IsIndicInstalled),
+            (BreezeDesignCard, _viewModel.IsBreezeDesignInstalled),
             (VoiceDesignCard, _viewModel.IsVoiceDesignInstalled),
             (MossDesignCard, _viewModel.IsMossDesignInstalled),
             (OmniVoiceDesignCard, _viewModel.IsOmniVoiceDesignInstalled),

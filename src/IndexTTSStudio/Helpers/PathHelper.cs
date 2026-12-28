@@ -52,6 +52,12 @@ public static class PathHelper
     public static string OmniVoiceDesignPython => Path.Combine(OmniVoiceDesignDir, ".venv", "Scripts", "python.exe");
     public static string OmniVoiceDesignModelDir => Path.Combine(OmniVoiceDesignDir, "model");
 
+    // Breeze TTS 2 designer: own venv, model, and its inference code (a GitHub repo, not a package)
+    public static string BreezeDesignDir => Path.Combine(AppDataDir, "voice-design-breeze");
+    public static string BreezeDesignPython => Path.Combine(BreezeDesignDir, ".venv", "Scripts", "python.exe");
+    public static string BreezeDesignModelDir => Path.Combine(BreezeDesignDir, "model");
+    public static string BreezeDesignCodeDir => Path.Combine(BreezeDesignDir, "code");
+
     /// <summary>Path to the api_server.py bundled with the .NET app.</summary>
     public static string ApiServerScript => FindBundledScript("api_server.py");
 

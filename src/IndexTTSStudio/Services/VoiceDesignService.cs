@@ -17,7 +17,7 @@ public record VoiceDesignCandidate(string FilePath, long Seed, string Descriptio
 }
 
 /// <summary>
-/// Runs python/voicedesign_server.py for one designer model at a time (Qwen3-TTS, MOSS or OmniVoice),
+/// Runs python/voicedesign_server.py for one designer model at a time (Breeze TTS 2, Qwen3-TTS, MOSS or OmniVoice),
 /// each from its own venv. It creates an original voice from a text description; the clip the user
 /// picks goes into the voice library, where Echo-TTS and IndexTTS-2 clone it. It only loads while
 /// the user is designing: the caller unloads the speech engines first, and generating speech stops
@@ -182,6 +182,11 @@ public class VoiceDesignService : IDisposable
         {
             psi.ArgumentList.Add("--codec-dir");
             psi.ArgumentList.Add(designer.CodecDir);
+        }
+        if (designer.CodeDir != null)
+        {
+            psi.ArgumentList.Add("--code-dir");
+            psi.ArgumentList.Add(designer.CodeDir);
         }
         psi.Environment["PYTHONUTF8"] = "1";
         // Everything is in the local model folder; don't let transformers phone home on every load

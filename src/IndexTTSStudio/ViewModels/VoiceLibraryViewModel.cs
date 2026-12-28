@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IndexTTSStudio.Helpers;
 using IndexTTSStudio.Models;
 using IndexTTSStudio.Services;
 using Microsoft.Win32;
@@ -54,12 +55,12 @@ public partial class VoiceLibraryViewModel : ObservableObject
     public ObservableCollection<VoiceDesignCandidate> Candidates { get; } = [];
     public IReadOnlyList<string> DesignLanguages => VoiceDesignService.Languages;
 
-    /// <summary>Installed designer models for the picker (Qwen, MOSS, OmniVoice).</summary>
+    /// <summary>Installed designer models for the picker (Breeze, Qwen, MOSS, OmniVoice).</summary>
     [ObservableProperty] private List<VoiceDesignerInfo> _designers = [];
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowLanguage), nameof(DesignerTagline))]
     private VoiceDesignerInfo? _selectedDesigner;
-    /// <summary>Only Qwen3-TTS takes a language; MOSS and OmniVoice infer it from the text.</summary>
+    /// <summary>Only Qwen3-TTS takes a language; the others infer it from the text.</summary>
     public bool ShowLanguage => SelectedDesigner?.UsesLanguage ?? false;
     public string DesignerTagline => SelectedDesigner?.Tagline ?? "";
     /// <summary>Points to the accent designers on the Setup page while they aren't installed.</summary>
@@ -114,12 +115,21 @@ public partial class VoiceLibraryViewModel : ObservableObject
         Designers = VoiceDesigners.All.Where(d => _setupService.IsDesignerSetupComplete(d.Id)).ToList();
         IsDesignerInstalled = Designers.Count > 0;
         var wanted = SelectedDesigner?.Id ?? _settingsService.Settings.VoiceDesigner;
+        // Breeze is the default designer: switch to it once when it gets installed, then respect the user's pick
+        if (!_settingsService.Settings.BreezeMadeDefault && Designers.Any(d => d.Id == VoiceDesigner.Breeze))
+        {
+            wanted = VoiceDesigner.Breeze;
+            _settingsService.Settings.BreezeMadeDefault = true;
+            _settingsService.Settings.VoiceDesigner = wanted;
+            try { _settingsService.Save(); } catch { /* tried again next time */ }
+        }
         SelectedDesigner = Designers.FirstOrDefault(d => d.Id == wanted) ?? Designers.FirstOrDefault();
 
         var missing = new List<string>();
+        if (GpuInfo.HasNvidia && !_setupService.IsDesignerSetupComplete(VoiceDesigner.Breeze)) missing.Add("Breeze TTS 2 (the default, follows free-form descriptions)");
         if (!_setupService.IsDesignerSetupComplete(VoiceDesigner.Moss)) missing.Add("MOSS for Irish and Scottish accents");
         if (!_setupService.IsDesignerSetupComplete(VoiceDesigner.OmniVoice)) missing.Add("OmniVoice (fast, attribute-based)");
-        MissingDesignersHint = missing.Count == 0 ? "" : $"Install {string.Join(" and ", missing)} from the Setup page.";
+        MissingDesignersHint = missing.Count == 0 ? "" : $"Install {string.Join(", ", missing)} from the Setup page.";
     }
 
     partial void OnSelectedDesignerChanged(VoiceDesignerInfo? value)
@@ -298,6 +308,28 @@ public partial class VoiceLibraryViewModel : ObservableObject
         if (candidate == null) return;
         SelectedCandidate = candidate;
         TogglePlay(candidate.FilePath);
+    }
+
+    /// <summary>Opens Explorer with the clip selected, ready to copy.</summary>
+    [RelayCommand]
+    private void ShowCandidateInFolder(VoiceDesignCandidate? candidate)
+    {
+        if (candidate == null) return;
+        if (!System.IO.File.Exists(candidate.FilePath))
+        {
+            HasDesignError = true;
+            DesignStatus = "That clip's file is gone: only the newest ones are kept. Save voices you like to the library.";
+            return;
+        }
+        try
+        {
+            System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{candidate.FilePath}\"")?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            HasDesignError = true;
+            DesignStatus = $"Couldn't open the folder: {ex.Message}";
+        }
     }
 
     private bool CanSaveCandidate() => SelectedCandidate != null && !string.IsNullOrWhiteSpace(NewVoiceName);

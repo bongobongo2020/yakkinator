@@ -24,6 +24,7 @@ public partial class SetupViewModel : ObservableObject
     [ObservableProperty] private bool _canRedownloadModels;
     [ObservableProperty] private bool _isEchoInstalled;
     [ObservableProperty] private bool _isIndicInstalled;
+    [ObservableProperty] private bool _isBreezeDesignInstalled;
     [ObservableProperty] private bool _isVoiceDesignInstalled;
     [ObservableProperty] private bool _isMossDesignInstalled;
     [ObservableProperty] private bool _isOmniVoiceDesignInstalled;
@@ -33,6 +34,7 @@ public partial class SetupViewModel : ObservableObject
     /// <summary>No NVIDIA GPU: the page says so, and Echo-TTS can't be installed.</summary>
     public bool IsCpuOnly => !GpuInfo.HasNvidia;
     public bool CanInstallEcho => GpuInfo.HasNvidia;
+    public bool CanInstallBreeze => GpuInfo.HasNvidia;
 
     public string IndicModelUrl => SetupService.IndicModelUrl;
     public string HfTokenUrl => SetupService.HfTokenUrl;
@@ -62,10 +64,15 @@ public partial class SetupViewModel : ObservableObject
         CanRedownloadModels = _setupService.State.ModelsDownloaded;
         IsEchoInstalled = _setupService.IsEchoSetupComplete;
         IsIndicInstalled = _setupService.IsIndicSetupComplete;
+        IsBreezeDesignInstalled = _setupService.IsDesignerSetupComplete(VoiceDesigner.Breeze);
         IsVoiceDesignInstalled = _setupService.IsVoiceDesignSetupComplete;
         IsMossDesignInstalled = _setupService.IsDesignerSetupComplete(VoiceDesigner.Moss);
         IsOmniVoiceDesignInstalled = _setupService.IsDesignerSetupComplete(VoiceDesigner.OmniVoice);
     }
+
+    [RelayCommand]
+    private Task InstallBreezeDesignAsync() => InstallDesignerAsync(VoiceDesigner.Breeze, IsBreezeDesignInstalled,
+        () => IsBreezeDesignInstalled = true);
 
     [RelayCommand]
     private Task InstallVoiceDesignAsync() => InstallDesignerAsync(VoiceDesigner.Qwen, IsVoiceDesignInstalled,

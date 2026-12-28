@@ -120,15 +120,16 @@ Only one engine is loaded at a time, so switching frees the others' GPU memory. 
 
 ## Designing Original Voices 🎨
 
-Don't have a voice sample? Describe one. The **Voice Library** page has a **Design a voice** panel with three designers to pick from. Install any of them from the **Setup** page (Qwen3-TTS and MOSS are Apache-2.0; OmniVoice's model is CC BY-NC, non-commercial):
+Don't have a voice sample? Describe one. The **Voice Library** page has a **Design a voice** panel with four designers to pick from; Breeze TTS 2 is the default once installed. Install any of them from the **Setup** page (Qwen3-TTS and MOSS are Apache-2.0; OmniVoice's model is CC BY-NC, and Breeze TTS 2's model and the audio it makes are for research and non-commercial use only):
 
 | Designer | Best for | Download |
 |---|---|---|
+| [Breeze TTS 2](https://huggingface.co/BreezeBlue/Breeze-TTS-2) (default) | Following free-form descriptions, English and Chinese. The sample script can include sounds such as `(laugh)`, `(sigh)` or `(clears throat)` | ~7.7 GB |
 | [Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) | All-round prompt following, 10 languages | ~4.5 GB |
 | [MOSS-VoiceGenerator](https://huggingface.co/OpenMOSS-Team/MOSS-VoiceGenerator) | **Irish** accents, also Scottish and British | ~11 GB |
 | [OmniVoice](https://github.com/k2-fsa/OmniVoice) | Fast (about a second per clip) and small. Takes attributes, not free text: gender, age, pitch, whisper, and an English accent such as British, American, Indian or Russian | ~3.1 GB |
 
-Each also installs PyTorch (~2.5 GB with CUDA, far less for the CPU version) in its own environment. An NVIDIA GPU with free VRAM is recommended (6–8 GB for Qwen3-TTS and MOSS, less for OmniVoice); without one they run on the CPU, slowly. The accent picks come from a test with the [CommonAccent](https://huggingface.co/Jzuluaga/accent-id-commonaccent_ecapa) accent classifier: Qwen3-TTS turned Irish and Scottish requests into American accents, and MOSS was the only designer that produced Irish ones and was close on Scottish. OmniVoice picks its attributes out of your description ("Female, 28, Polish roots, low contralto" becomes *female, young adult, low pitch, russian accent*) and the panel shows what it used. Accents it doesn't have map to the closest one it does (Scottish and Irish to British, Eastern European to Russian).
+Each also installs PyTorch (~2.5 GB with CUDA, far less for the CPU version) in its own environment. An NVIDIA GPU with free VRAM is recommended (~8 GB for Breeze TTS 2, 6–8 GB for Qwen3-TTS and MOSS, less for OmniVoice); without one they run on the CPU, slowly, except Breeze TTS 2, which needs an NVIDIA GPU. The accent picks come from a test with the [CommonAccent](https://huggingface.co/Jzuluaga/accent-id-commonaccent_ecapa) accent classifier: Qwen3-TTS turned Irish and Scottish requests into American accents, and MOSS was the only designer that produced Irish ones and was close on Scottish. OmniVoice picks its attributes out of your description ("Female, 28, Polish roots, low contralto" becomes *female, young adult, low pitch, russian accent*) and the panel shows what it used. Accents it doesn't have map to the closest one it does (Scottish and Irish to British, Eastern European to Russian).
 
 1. Pick a designer and describe the voice (age, gender, accent, timbre, pace, mood), e.g. *"A middle-aged man with a strong Scottish accent from Glasgow, gruff but warm"*. The example list includes Irish and Scottish prompts that switch to the right designer.
 2. Edit the sample script it will read (~10 to 15 s of neutral speech makes the best reference).

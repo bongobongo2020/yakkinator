@@ -4,7 +4,11 @@ Creates an original voice from a text description ("a raspy middle-aged man with
 accent"). The app saves the clip the user picks to the voice library, where Echo-TTS and
 IndexTTS-2 clone it like any other sample.
 
-One script, three designers, each run from its own venv because their dependencies clash:
+One script, four designers, each run from its own venv because their dependencies clash:
+  --engine breeze  BreezeBlue/Breeze-TTS-2 (code Apache-2.0, model non-commercial): the app's default.
+                   Follows free-form descriptions; English and Chinese; acts out inline events such as
+                   (laugh) or (sigh). NVIDIA GPU only. Its inference code isn't a package: --code-dir is a checkout of
+                   github.com/breezeblue-ai/breeze-tts.
   --engine qwen    Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign (Apache-2.0): best all-round prompt
                    following; 10 languages; reads Irish/Scottish requests as American.
   --engine moss    OpenMOSS-Team/MOSS-VoiceGenerator + MOSS-Audio-Tokenizer (Apache-2.0):
@@ -39,9 +43,10 @@ import uvicorn
 # when the SoX program is missing, so keep that out of the log.
 warnings.filterwarnings("ignore", message=".*SoX could not be found.*")
 
-ENGINE_NAMES = {"qwen": "Qwen3-TTS VoiceDesign", "moss": "MOSS-VoiceGenerator", "omnivoice": "OmniVoice"}
+ENGINE_NAMES = {"qwen": "Qwen3-TTS VoiceDesign", "moss": "MOSS-VoiceGenerator", "omnivoice": "OmniVoice",
+                "breeze": "Breeze TTS 2"}
 
-engine = None       # "qwen" | "moss" | "omnivoice"
+engine = None       # "qwen" | "moss" | "omnivoice" | "breeze"
 designer = None     # engine-specific object with .design(text, instruct, language, opts) -> (audio, sr)
 load_error = None
 _infer_lock = threading.Lock()
@@ -232,7 +237,48 @@ class OmniVoiceDesigner:
         return audio[0], self.model.sampling_rate or 24000
 
 
-def _load(name: str, model_dir: str, codec_dir: str | None):
+class BreezeDesigner:
+    CFG_SCALE = 4.0         # the model card's value for following a description closely
+    MAX_NEW_TOKENS = 1500   # 12.5 frames a second: two minutes of audio
+    MAX_SEQ_LEN = 2048
+
+    def __init__(self, model_dir, code_dir):
+        from pathlib import Path
+        # Breeze's CUDA graphs normally also go through torch.compile, which needs Triton (not in the
+        # Windows PyTorch install). The graphs alone already give most of the speed.
+        os.environ["TORCH_COMPILE_DISABLE"] = "1"
+        device = _device()
+        if not device.startswith("cuda"):
+            raise RuntimeError("Breeze TTS 2 needs an NVIDIA GPU")
+        sys.path.insert(0, code_dir)  # its `breeze_infer` and `models` packages
+        from breeze_infer import runtime, templates
+        from models.fast_streaming import FastBreezeStreamingRuntime, FastStreamingConfig
+        self._templates = templates
+        self.tokenizer, self.model, self.audio_tokenizer = runtime.load_runtime(
+            Path(model_dir), device=device, attn_implementation="eager")
+        runtime.update_generation_config_for_breeze(self.model)
+        self.runtime = FastBreezeStreamingRuntime(
+            self.model, self.audio_tokenizer,
+            FastStreamingConfig(max_new_tokens=self.MAX_NEW_TOKENS, max_seq_len=self.MAX_SEQ_LEN,
+                                repetition_penalty=1.1,
+                                # Graphs for the two per-frame stages only: run step by step they mostly wait
+                                # for Python. The other stages gain little and would need ~14 GB of GPU memory.
+                                fast_backbone_decode=True, fast_depth_decoder=True),
+            tokenizer=self.tokenizer)
+
+    def design(self, text, instruct, language, opts):
+        inputs = self._templates.prepare_inputs(
+            self.tokenizer, self.audio_tokenizer, self.model,
+            [{"id": "design", "text": text, "instruction": instruct, "speaker": "S0"}],
+            self._templates.get_template("tts_instruction"),
+            guidance_scale=self.CFG_SCALE, guidance_scale_ref=None, guidance_scale_ins=None)
+        # The runtime seeds itself after its first-request setup, so a seed gives practically the same clip again
+        chunks = [np.asarray(c.audio, dtype=np.float32).reshape(-1)
+                  for c in self.runtime.iter_audio_chunks(inputs, request_id="design", seed=opts.seed)]
+        return (np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)), self.runtime.sample_rate
+
+
+def _load(name: str, model_dir: str, codec_dir: str | None, code_dir: str | None):
     global engine, designer, load_error
     try:
         print(f"[DESIGN] Loading {ENGINE_NAMES[name]} from {model_dir}...")
@@ -244,6 +290,10 @@ def _load(name: str, model_dir: str, codec_dir: str | None):
             designer = MossDesigner(model_dir, codec_dir)
         elif name == "omnivoice":
             designer = OmniVoiceDesigner(model_dir)
+        elif name == "breeze":
+            if not code_dir:
+                raise ValueError("Breeze needs --code-dir (the breeze-tts source folder)")
+            designer = BreezeDesigner(model_dir, code_dir)
         else:
             raise ValueError(f"Unknown designer engine: {name}")
         engine = name
@@ -256,7 +306,8 @@ def _load(name: str, model_dir: str, codec_dir: str | None):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    _load(os.environ["DESIGN_ENGINE"], os.environ["DESIGN_MODEL_DIR"], os.environ.get("DESIGN_CODEC_DIR") or None)
+    _load(os.environ["DESIGN_ENGINE"], os.environ["DESIGN_MODEL_DIR"], os.environ.get("DESIGN_CODEC_DIR") or None,
+          os.environ.get("DESIGN_CODE_DIR") or None)
     yield
     print("[DESIGN] Shutting down...")
 
@@ -308,6 +359,7 @@ def design(req: DesignRequest):
     import torch
     # The seed is what makes a candidate reproducible; report it so the app can store it
     seed = req.seed if req.seed is not None else random.randint(0, 2**31 - 1)
+    req.seed = seed
     try:
         # Designers with a fixed vocabulary turn the description into what they understand
         if hasattr(designer, "instruct_for"):
@@ -404,9 +456,11 @@ if __name__ == "__main__":
     parser.add_argument("--engine", default="qwen", choices=sorted(ENGINE_NAMES))
     parser.add_argument("--model-dir", required=True)
     parser.add_argument("--codec-dir", default="")
+    parser.add_argument("--code-dir", default="")
     args = parser.parse_args()
 
     os.environ["DESIGN_ENGINE"] = args.engine
     os.environ["DESIGN_MODEL_DIR"] = os.path.abspath(args.model_dir)
     os.environ["DESIGN_CODEC_DIR"] = os.path.abspath(args.codec_dir) if args.codec_dir else ""
+    os.environ["DESIGN_CODE_DIR"] = os.path.abspath(args.code_dir) if args.code_dir else ""
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")

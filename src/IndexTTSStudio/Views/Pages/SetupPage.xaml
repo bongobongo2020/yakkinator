@@ -29,7 +29,7 @@
                         Margin="0,0,0,4" />
 
             <ui:InfoBar Title="No NVIDIA GPU found"
-                        Message="Engines install with the CPU version of PyTorch, without CUDA. They work, but generate much slower than on an NVIDIA GPU. OmniVoice is the smallest. Echo-TTS can't run on this PC. If this PC does have an NVIDIA card, install its driver and restart Yakkinator before installing."
+                        Message="Engines install with the CPU version of PyTorch, without CUDA. They work, but generate much slower than on an NVIDIA GPU. OmniVoice is the smallest. Echo-TTS and the Breeze TTS 2 voice designer can't run on this PC. If this PC does have an NVIDIA card, install its driver and restart Yakkinator before installing."
                         IsOpen="{Binding IsCpuOnly, Mode=OneWay}"
                         IsClosable="False"
                         Severity="Informational"
@@ -175,6 +175,47 @@
                     </StackPanel>
                 </ui:CardExpander>
 
+                <!-- Voice Designer · Breeze TTS 2 (default) -->
+                <ui:CardExpander x:Name="BreezeDesignCard" Margin="0,0,0,4"
+                                 Background="{StaticResource RetroCard}"
+                                 BorderBrush="{StaticResource RetroBorder}" BorderThickness="1.5">
+                    <ui:CardExpander.Header>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Voice Designer · Breeze TTS 2 (default)" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ui:Badge Appearance="Success" VerticalAlignment="Center"
+                                      Visibility="{Binding IsBreezeDesignInstalled, Converter={StaticResource BoolToVisConverter}}">
+                                <TextBlock Text="Installed" FontSize="11" />
+                            </ui:Badge>
+                            <ui:Badge Appearance="Caution" VerticalAlignment="Center"
+                                      Visibility="{Binding IsBreezeDesignInstalled, Converter={StaticResource InverseBoolToVisConverter}}">
+                                <TextBlock Text="Not installed · optional" FontSize="11" />
+                            </ui:Badge>
+                        </StackPanel>
+                    </ui:CardExpander.Header>
+                    <StackPanel>
+                        <TextBlock TextWrapping="Wrap" FontSize="11" Margin="0,0,0,5">
+                            <Run>The default voice designer: </Run>
+                            <Hyperlink NavigateUri="https://huggingface.co/BreezeBlue/Breeze-TTS-2">Breeze TTS 2</Hyperlink>
+                            <Run>. Creates original voices from a free-form description ("a raspy middle-aged man with a warm, unhurried voice"), then you save them to the Voice Library to clone. The sample text can include sounds such as (laugh), (sigh) or (clears throat). English and Chinese. Downloads PyTorch (~2.5 GB) and the model (~7.7 GB). Needs an NVIDIA GPU, with ~8 GB of free VRAM; the other engines are unloaded while you design. The code is Apache-2.0, but the model and the audio it makes are for research and non-commercial use only.</Run>
+                        </TextBlock>
+                        <StackPanel Orientation="Horizontal" IsEnabled="{Binding CanInstallBreeze}">
+                            <ui:Button Content="Install Breeze TTS 2"
+                                       Appearance="Primary"
+                                       Icon="{ui:SymbolIcon ArrowDownload24}"
+                                       Command="{Binding InstallBreezeDesignCommand}"
+                                       Style="{StaticResource BounceButton}"
+                                       IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
+                                       Visibility="{Binding IsBreezeDesignInstalled, Converter={StaticResource InverseBoolToVisConverter}}" />
+                            <ui:Button Content="Reinstall Breeze TTS 2"
+                                       Icon="{ui:SymbolIcon ArrowDownload24}"
+                                       Command="{Binding InstallBreezeDesignCommand}"
+                                       Style="{StaticResource BounceButton}"
+                                       IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
+                                       Visibility="{Binding IsBreezeDesignInstalled, Converter={StaticResource BoolToVisConverter}}" />
+                        </StackPanel>
+                    </StackPanel>
+                </ui:CardExpander>
+
                 <!-- Voice designer -->
                 <ui:CardExpander x:Name="VoiceDesignCard" Margin="0,0,0,4"
                                  Background="{StaticResource RetroCard}"
@@ -235,7 +276,7 @@
                     </ui:CardExpander.Header>
                     <StackPanel>
                         <TextBlock TextWrapping="Wrap" FontSize="11" Margin="0,0,0,5">
-                            <Run>A second voice designer: </Run>
+                            <Run>Another voice designer: </Run>
                             <Hyperlink NavigateUri="https://huggingface.co/OpenMOSS-Team/MOSS-VoiceGenerator">MOSS-VoiceGenerator</Hyperlink>
                             <Run>. In Yakkinator's accent test it was the only designer that produces Irish accents, and it is good at Scottish and British ones. English and Chinese. Downloads PyTorch (~2.5 GB with an NVIDIA GPU, far less without), the model (~4.2 GB) and its audio tokenizer (~7.1 GB). An NVIDIA GPU with ~8 GB free VRAM is recommended. Licensed under Apache-2.0.</Run>
                         </TextBlock>
@@ -276,7 +317,7 @@
                     </ui:CardExpander.Header>
                     <StackPanel>
                         <TextBlock TextWrapping="Wrap" FontSize="11" Margin="0,0,0,5">
-                            <Run>A third voice designer: </Run>
+                            <Run>Another voice designer: </Run>
                             <Hyperlink NavigateUri="https://github.com/k2-fsa/OmniVoice">OmniVoice</Hyperlink>
                             <Run>. A small (0.6B), fast designer. It doesn't read free-form descriptions: it understands gender, age (child to elderly), pitch (very low to very high), whisper, and an English accent (American, British, Australian, Canadian, Indian, Chinese, Korean, Japanese, Portuguese or Russian), and Yakkinator picks those words out of your description. English and Chinese. Downloads PyTorch (~2.5 GB with an NVIDIA GPU, far less without) and the model (~3.1 GB). An NVIDIA GPU with ~4 GB free VRAM is recommended. The code is Apache-2.0, but the model is CC BY-NC (non-commercial).</Run>
                         </TextBlock>

@@ -7,7 +7,7 @@ public class AppSettings
     public int ApiPort { get; set; } = 5299;
     public int EchoApiPort { get; set; } = 5300;
     public int IndicApiPort { get; set; } = 5302;
-    public int VoiceDesignApiPort { get; set; } = 5303; // designers use 5303-5305
+    public int VoiceDesignApiPort { get; set; } = 5303; // designers use 5303-5305 and 5307
     public int OmniVoiceApiPort { get; set; } = 5306;
 
     // Indic-Speak: last-used voice and style (it has a fixed voice library, no cloning)
@@ -19,7 +19,9 @@ public class AppSettings
     public string VoiceDesignDescription { get; set; } = "";
     public string VoiceDesignScript { get; set; } = "";
     public string VoiceDesignLanguage { get; set; } = "English";
-    public VoiceDesigner VoiceDesigner { get; set; } = VoiceDesigner.Qwen;
+    public VoiceDesigner VoiceDesigner { get; set; } = VoiceDesigner.Breeze;
+    /// <summary>Breeze was selected once after it was installed; from then on the user's own pick is kept.</summary>
+    public bool BreezeMadeDefault { get; set; }
     public string ModelVersion { get; set; } = "IndexTTS-2";
     public bool AutoStartBackend { get; set; } = true;
     public string OutputDirectory { get; set; } = "";
